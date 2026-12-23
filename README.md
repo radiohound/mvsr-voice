@@ -7,9 +7,21 @@ as LoRa packets on one open channel: everyone on the same frequency and spreadin
 
 ## Before you transmit
 
-* **You need an amateur radio licence** (in the United States, Technician or higher). The firmware sends 125 kHz LoRa on a fixed frequency at up to
-  22 dBm, which is not allowed unlicensed there. Other countries have other rules: check yours.
-* **Your call sign goes out** at the start and end of every transmission. The firmware will not transmit until you have set one.
+There are two modes, chosen on the phone setup page. **Every unit you talk to must use the same one.**
+
+| | Amateur (the default) | Unlicensed, US |
+|---|---|---|
+| Bandwidth, spreading factor | 125 kHz, SF7 (5 to 8) | 500 kHz, SF9 |
+| Frequency | 902.1 to 927.9, or 420.1 to 449.9 MHz | 902.3 to 927.7 MHz |
+| Who | a licence holder, with a call sign | any name |
+
+* **Amateur mode needs an amateur radio licence** (in the United States, Technician or higher): a fixed 125 kHz signal at this power is not allowed
+  unlicensed there.
+* **Unlicensed mode** is wide enough (500 kHz) for the digital modulation rule, 47 CFR 15.247, at the board's power. **That alone does not make your
+  unit approved**: Part 15 also has equipment authorisation rules. There is an exemption for up to five home-built units for personal use; selling or
+  handing out units is another matter. By calculation its range is within about 1 dB of amateur mode; that has **not been tried**.
+* Outside the United States the rules differ: check yours.
+* **Your call sign or name goes out** at the start and end of every transmission. The firmware will not transmit until you have set one.
 * **Nothing is encrypted.** Anyone with the same radio settings can listen.
 * **A parrot left running transmits by itself.** You are its control operator: know the rules for that, and switch it off when you are done.
 * **Fit the antenna** for your band first.
@@ -43,16 +55,17 @@ Nothing is transmitted while setup is open. It closes after 10 minutes.
 
 | Setting | Default | |
 |---|---|---|
-| Call sign | none | required to transmit |
+| Mode | amateur | or unlicensed (above) |
+| Call sign or name | none | required to transmit |
 | Frequency | 915.000 MHz | 902.1 to 927.9, or 420.1 to 449.9 |
-| Spreading factor | SF7 | 5 to 8; must be the same on every unit |
+| Spreading factor | SF7 | amateur mode: 5 to 8, the same on every unit |
 | Speech | 3200 bit/s | 3200, 2400, 2400 EC or 1600; a receiver follows the sender's |
 | Transmit power | 22 dBm | 2 to 22 |
 | Speaker volume, microphone gain | 7, 18 dB | |
 | MVSR board version | V1.1 | |
 | Parrot | off | |
 
-The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, `freq 915.000`, `sf 7`, `rate 2400ec`, `power 10`, `parrot 1`, ...
+The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, `freq 915.000`, `sf 7`, `rate 2400ec`, `power 10`, `parrot 1`, `unlicensed 1`, ...
 
 ## The one button
 
@@ -85,7 +98,7 @@ Drawn by `tools/preview.sh` with the firmware's own drawing code and sample valu
 * Not measured: battery life, and whether the charge indicator is accurate. Error correction has not been compared at the edge of range.
 
 The voice packets are those of [lora-aprs-pager](https://github.com/radiohound/lora-aprs-pager), so its **Monitor voice channel** should hear this
-on 433 MHz with matching settings. That has **not been tried**.
+on 433 MHz in amateur mode with matching settings. That has **not been tried**.
 
 ## Licence and credits
 

@@ -24,6 +24,7 @@ inline int framesPer(int mode) { return (mode == MODE_1200 || mode == MODE_1600)
 inline int packetMs(int mode) { return mode == MODE_2400EC ? 120 : 160; }                                                   // the speech in one packet
 inline int payloadBytes(int mode) { return framesPer(mode) * frameBytes(mode); }
 // Does a packet (160 ms of speech) go out faster than real time at 125 kHz? Needed: under 150 ms on the air (SF7 up to 3200, SF8 only 1600, SF9 and above nothing).
+inline float airBw = 125.0f;      // the bandwidth in use: 125 kHz, or 500 kHz (mvsr-voice's unlicensed mode)
 inline int modeFromRate(int rate) { return rate == RATE_2400EC ? MODE_2400EC : rate == 3200 ? MODE_3200 : rate == 1600 ? MODE_1600 : rate == 1200 ? MODE_1200 : MODE_2400; }
 // Optional backup copy: each voice packet also carries the PREVIOUS packet's speech again, as four Codec2 700C frames (28 bits each, packed into 14 bytes), so a lost
 // packet can be filled in from the next one (heard at lower quality, and 160 ms later). The sender announces it in the CFG packet (CFG_BACKUP in the bandwidth byte);
@@ -38,7 +39,7 @@ static const uint8_t CFG_SLOW = 0x40;
 static const uint8_t EOT_BYTE = 0x04;
 inline int packetBytes(int mode, bool backup, bool slow = false) { return mode == MODE_2400EC ? 53 : 3 + payloadBytes(mode) + (backup ? BACKUP_BYTES : 0) + (slow ? SLOW_BYTES : 0); }      // 2400EC: always 53 bytes, header and slow data inside (voicefec.h), no backup copy
 // The longest packet of a transmission (with slow data and the end byte) must still go out faster than real time.
-inline bool fitsRealTime(int sf, int rate, bool backup = false) { const int m = modeFromRate(rate); if (m == MODE_2400EC && backup) return false; return loraAirtimeMs(sf, 125.0, packetBytes(m, backup, true) + 1) < (m == MODE_2400EC ? 120.0 : 150.0); }
+inline bool fitsRealTime(int sf, int rate, bool backup = false) { const int m = modeFromRate(rate); if (m == MODE_2400EC && backup) return false; return loraAirtimeMs(sf, airBw, packetBytes(m, backup, true) + 1) < (m == MODE_2400EC ? 120.0 : 150.0); }
 // Brings a combination that cannot keep up to one that can: first a lower speech rate, then a lower spreading factor. True when it changed something.
 inline bool fixVoiceParams(int &sf, int &rate) {
   bool ch = false;

@@ -19,6 +19,7 @@ struct UiState {
   char apName[16] = "", apPass[12] = ""; int qrSize = 0; unsigned long long qr[UI_QR_MAX] = {0};
   bool speaker = false;                          // the test screen: speaker test, not mic test
   bool parrot = false, echoing = false; int echoed = 0, echoGot = 0, echoSent = 0, echoMine = 0, echoTheirs = 0;      // echoTheirs 0 = not told
+  bool unlicensed = false;
   const char *note = nullptr;                    // a short remark over the bottom line
 };
 
@@ -83,7 +84,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
     case SC_IDLE:
       uiHead(g, u, "STBY");
       snprintf(s, sizeof s, "%.3f", u.freq); uiCenter(g, u8g2_font_logisoso22_tn, 39, s);
-      snprintf(s, sizeof s, "SF%d  \xb7  %s", u.sf, u.speech); uiCenter(g, u8g2_font_helvR08_tf, 51, s);
+      snprintf(s, sizeof s, u.unlicensed ? "500 kHz SF%d  \xb7  %s" : "SF%d  \xb7  %s", u.sf, u.speech); uiCenter(g, u8g2_font_helvR08_tf, 51, s);
       uiCenter(g, u8g2_font_helvR08_tf, 63, u.note ? u.note : "hold BOOT to talk");
       break;
     case SC_TALK:
@@ -126,7 +127,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
       break;
     }
     case SC_NOCALL:
-      uiCenter(g, u8g2_font_helvB10_tr, 14, "NO CALL SIGN");
+      uiCenter(g, u8g2_font_helvB10_tr, 14, u.unlicensed ? "NO NAME" : "NO CALL SIGN");
       uiCenter(g, u8g2_font_helvR08_tf, 30, "Double tap BOOT, then");
       uiCenter(g, u8g2_font_helvB08_tr, 44, "Phone setup");
       uiCenter(g, u8g2_font_helvR08_tf, 61, "before you can transmit");
