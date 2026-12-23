@@ -1,5 +1,5 @@
-// The MVSR's speaker and microphone, on ESP-IDF 5's I2S driver. Both use I2S port 0 (on the S3 only port 0 can read a PDM microphone); they
-// are never on at the same time, because the radio is half duplex. (The older driver installed but never delivered data from the PDM microphone.)
+// The MVSR's speaker and microphone, on ESP-IDF 5's I2S driver. The microphone uses I2S port 0 (on the S3 only port 0 can read a PDM one), the
+// speaker port 1, so that the self test can play and listen at once. (The older driver installed but never delivered data from the PDM microphone.)
 #pragma once
 #include <Arduino.h>
 #include <driver/i2s_std.h>
@@ -24,7 +24,7 @@ template <class Expander> static bool spkEnd(Expander &, bool ok) {
   return ok;
 }
 template <class Expander> static bool spkBegin(Expander &xp) {
-  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+  i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
   cc.dma_desc_num = 6; cc.dma_frame_num = 256; cc.auto_clear = true;
   if (i2s_new_channel(&cc, &spkChan, nullptr) != ESP_OK) { spkChan = nullptr; spkFails++; return false; }
   i2s_std_config_t c = {};
@@ -43,6 +43,7 @@ template <class Expander> static bool spkBegin(Expander &xp) {
 static int micType = 11;                         // 11 = MVSR V1.1 (PDM), 10 = MVSR V1.0 (I2S)
 static float micGain = 8.0f;                     // applied to the samples
 static float micDc = 0;                          // the running offset, taken out
+static bool micRight = false;                    // self test: listen on the other PDM slot
 
 static bool micRead(int16_t *m256) {
   size_t got = 0;
@@ -71,6 +72,7 @@ static bool micOn() {
     i2s_pdm_rx_config_t c = {};
     c.clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(16000);
     c.slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+    if (micRight) c.slot_cfg.slot_mask = I2S_PDM_SLOT_RIGHT;
     c.gpio_cfg.clk = (gpio_num_t)MIC_CLK; c.gpio_cfg.din = (gpio_num_t)MIC_DATA;
     e = i2s_channel_init_pdm_rx_mode(micChan, &c);
   } else {

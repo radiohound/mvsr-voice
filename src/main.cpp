@@ -33,7 +33,7 @@ static UiState ui;
 static bool restartSession = false;              // the radio settings changed: leave vsRun and set up again
 static bool menuOpen = false, showLast = false, radioOk = false;
 static uint32_t menuAt = 0, lastShownAt = 0, drawAt = 0;
-static bool lastMenuHold = false, testWanted = false, setupWanted = false, sayWanted = false;
+static bool lastMenuHold = false, testWanted = false, setupWanted = false, sayWanted = false, loopWanted = false;
 static int lastMode = 0;
 static char lastFrom[12] = ""; static int lastRssi = 0, lastGot = 0, lastTotal = 0; static uint32_t lastAt = 0;
 static int battery = -1; static uint32_t batteryAt = 0;
@@ -63,6 +63,7 @@ static void command(char *line) {
   if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, last restart reason %d, phones joined %d\n", millis() / 1000, (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
   if (!strcmp(line, "say")) { sayWanted = true; return; }
+  if (!strcmp(line, "loop")) { loopWanted = true; return; }
   if (!strcmp(line, "setup")) { setupWanted = restartSession = true; return; }
   if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | say | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
   const int sf = S.sf, rate = S.rate; vl::fixVoiceParams(S.sf, S.rate);
@@ -156,10 +157,46 @@ static void micTest() {
       uint8_t bits[8]; int16_t pcm[320]; int m = 0; memset(vsUpHist, 0, sizeof vsUpHist);
       for (int i = 0; i + spf <= N; i += spf) { feedLoopWDT(); codec2_encode(c, bits, in + i); codec2_decode(c, pcm, bits); vsUpsample(pcm, spf, out + m); m += 2 * spf; }
       codec2_destroy(c);
-      static int none = 0; spkPlaySamples(none, out, m);
+      int top = 1; for (int i = 0; i < m; i++) top = max(top, abs(out[i]));          // a quiet recording is brought up to a level that can be heard
+      const float boost = min(16.0f, 20000.0f / top);
+      for (int i = 0; i < m; i++) out[i] = (int16_t)(out[i] * boost);
+      static int none = 0; const bool ok = spkPlaySamples(none, out, m);
+      Serial.printf("mic test: decoded peak %d, boosted %.1f times, playback %s\n", top, boost, ok ? "done" : "FAILED");
     }
   }
   free(in); free(out); drawAt = 0;
+}
+
+// Self test (serial "loop"): the speaker plays 1 kHz while the microphone listens. For each way of reading the microphone, the strength of
+// 1 kHz in quiet and with the tone: a working microphone hears the tone many times louder than the quiet.
+static float toneLevel(const int16_t *x, int n) {                                 // Goertzel: the amplitude of 1 kHz in 16 kHz samples
+  const float k = 2.0f * cosf(2.0f * PI * 1000.0f / 16000.0f); float a = 0, b = 0;
+  for (int i = 0; i < n; i++) { const float c = x[i] + k * a - b; b = a; a = c; }
+  return 2.0f * sqrtf(a * a + b * b - k * a * b) / n;
+}
+static void loopTest() {
+  static const struct { int type; bool right; const char *name; } WAY[] = {{11, false, "V1.1 PDM left"}, {11, true, "V1.1 PDM right"}, {10, false, "V1.0 I2S"}};
+  static int16_t tone[512], mic[256]; static int none = 0;
+  for (int i = 0; i < 256; i++) tone[2 * i] = tone[2 * i + 1] = (int16_t)(8000.0f * sinf(2.0f * PI * i / 16.0f));
+  const int oldType = micType; const float oldGain = micGain; micGain = 1.0f;
+  for (const auto &w : WAY) {
+    micType = w.type; micRight = w.right; micDc = 0;
+    if (!micOn()) { Serial.printf("loop %s: did not start\n", w.name); continue; }
+    float level[2] = {0, 0}, rms[2] = {0, 0};
+    for (int playing = 0; playing < 2; playing++) {
+      if (playing && !spkBegin(none)) break;
+      for (int blk = 0; blk < 30; blk++) {
+        feedLoopWDT();
+        if (playing) spkWriteBytes(tone, sizeof tone);
+        if (!micRead(mic)) break;
+        if (blk >= 10) { level[playing] += toneLevel(mic, 256) / 20; float s = 0; for (int i = 0; i < 256; i++) s += (float)mic[i] * mic[i]; rms[playing] += sqrtf(s / 256) / 20; }
+      }
+      if (playing) spkEnd(none, true);
+    }
+    micOff();
+    Serial.printf("loop %s: 1 kHz quiet %.0f, with tone %.0f; all sound quiet %.0f, with tone %.0f\n", w.name, level[0], level[1], rms[0], rms[1]);
+  }
+  micType = oldType; micRight = false; micGain = oldGain;
 }
 
 // Called often from inside the voice session.
@@ -180,6 +217,7 @@ static void service() {
     const bool ok = spkPlaySamples(none, (const int16_t *)speechStart, (size_t)(speechEnd - speechStart) / 2);
     Serial.printf("speaker test: %s\n", ok ? "played" : "FAILED"); drawAt = 0; radio.startReceive();
   }
+  if (loopWanted && vsUi.mode == 0 && !vsReceiving) { loopWanted = false; loopTest(); radio.startReceive(); }
   draw();
 }
 
