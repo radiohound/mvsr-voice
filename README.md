@@ -20,7 +20,7 @@ There are two modes, chosen on the phone setup page. **Every unit you talk to mu
   unlicensed there.
 * **Unlicensed mode** is wide enough (500 kHz) for the digital modulation rule, 47 CFR 15.247, at the board's power. **That alone does not make your
   unit approved**: Part 15 also has equipment authorisation rules. There is an exemption for up to five home-built units for personal use; selling or
-  handing out units is another matter. By calculation its range is within about 1 dB of amateur mode; that has **not been tried**.
+  handing out units is another matter. It works between two units; by calculation its range is within about 1 dB of amateur mode, which has **not been measured**.
 * Outside the United States the rules differ: check yours.
 * **Your call sign or name goes out** at the start and end of every transmission. The firmware will not transmit until you have set one.
 * **Nothing is encrypted.** Anyone with the same radio settings can listen.
@@ -102,6 +102,7 @@ Drawn by `tools/preview.sh` with the firmware's own drawing code and sample valu
 ## What has been tried
 
 * Voice both ways between two units, with different speech settings on each. The parrot with 2400 EC, 3200 and 1600.
+* Unlicensed mode (500 kHz, SF9) between two units.
 * About 200 m on foot to a parrot with its antenna in a house window. Height matters a great deal.
 * Not measured: battery life, and whether the charge indicator is accurate. Error correction has not been compared at the edge of range.
 
