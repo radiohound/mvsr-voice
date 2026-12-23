@@ -69,6 +69,8 @@ The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, 
 
 ## The one button
 
+The unit buzzes once for a tap or a hold, and twice for a double tap.
+
 | BOOT | |
 |---|---|
 | hold | talk (30 seconds at most); let go to listen |

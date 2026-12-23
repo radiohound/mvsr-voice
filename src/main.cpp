@@ -87,6 +87,10 @@ static void serialPoll() {
 }
 
 // ---- button and settings menu
+// The motor: once for a tap or a hold, twice for a double tap. Over before the microphone starts (the announcement goes out first).
+static void buzz(int times) {
+  for (int i = 0; i < times; i++) { if (i) delay(70); digitalWrite(PIN_VIBRATE, HIGH); delay(35); digitalWrite(PIN_VIBRATE, LOW); }
+}
 static void changeRow() {
   if (ui.menuRow == 0) { S.volume = S.volume >= 10 ? 1 : S.volume + 1; applyVolume(); }
   else if (ui.menuRow == 1) {
@@ -105,6 +109,7 @@ static void changeRow() {
 static void buttonPoll() {
   const uint32_t now = millis();
   const Button::Event e = btn.poll(digitalRead(PIN_BUTTON) == LOW, now);
+  if (e != Button::NONE) buzz(e == Button::DOUBLE_TAP ? 2 : 1);
   if (menuOpen) {
     if (e == Button::TAP) { ui.menuRow = (ui.menuRow + 1) % MENU_ROWS; menuAt = now; }
     else if (e == Button::DOUBLE_TAP) { ui.menuRow = (ui.menuRow + 2) % MENU_ROWS; menuAt = now; }       // two quick taps are two steps
@@ -270,6 +275,7 @@ void setup() {
   Serial.begin(115200); Serial.setTxTimeoutMs(0);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   pinMode(SPK_SD, OUTPUT); digitalWrite(SPK_SD, LOW);
+  pinMode(PIN_VIBRATE, OUTPUT); digitalWrite(PIN_VIBRATE, LOW);
   vsRingP = (int16_t (*)[8192])psTable(sizeof(int16_t) * 8192);
   load(); applyAll(); setupWanted = !txReady(S);
   oled.setBusClock(700000); oled.begin();
