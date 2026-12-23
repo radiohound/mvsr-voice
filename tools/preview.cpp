@@ -25,4 +25,6 @@ int main() {
   for (int y = 0; y < 29; y++) { u.qr[y] = 0; for (int x = 0; x < 29; x++) if ((x * 7 + y * 13 + x * y) % 5 < 2) u.qr[y] |= 1ULL << x; }
   save(&g, u, "8");
   u.screen = SC_JOINED; save(&g, u, "9");
+  snprintf(u.me, sizeof u.me, "K6ATV-8"); u.screen = SC_PARROT; u.echoed = 3; u.lastRssi = -97; save(&g, u, "10");
+  u.screen = SC_ECHO; u.echoGot = 40; u.echoSent = 42; u.echoMine = -101; u.echoTheirs = -97; u.lastAge = 3; save(&g, u, "11");
 }

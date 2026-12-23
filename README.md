@@ -1,0 +1,99 @@
+# mvsr-voice: push-to-talk voice over LoRa
+
+Walkie-talkie firmware for the **LilyGO T3-S3 (SX1262) with the MVSR board** (microphone and speaker). Speech is coded with Codec2 and sent
+as LoRa packets on one open channel: everyone on the same frequency and spreading factor hears everyone.
+
+> **Experimental.** It works on two 915 MHz units indoors and around a neighbourhood. It has not had long use.
+
+## Before you transmit
+
+* **You need an amateur radio licence** (in the United States, Technician or higher). The firmware sends 125 kHz LoRa on a fixed frequency at up to
+  22 dBm, which is not allowed unlicensed there. Other countries have other rules: check yours.
+* **Your call sign goes out** at the start and end of every transmission. The firmware will not transmit until you have set one.
+* **Nothing is encrypted.** Anyone with the same radio settings can listen.
+* **A parrot left running transmits by itself.** You are its control operator: know the rules for that, and switch it off when you are done.
+* **Fit the antenna** for your band first.
+
+## Hardware
+
+* LilyGO T3-S3 with the **SX1262** radio (the T3-S3 is also sold with other radios, which this firmware does not drive).
+* LilyGO T3-S3 MVSRBoard on its back. **V1.1** (PDM microphone) is tested. V1.0 has a different microphone: there is a setting for it, **untested**.
+* A 915 MHz unit is tested. **433 MHz has not been tried on hardware**; it is the same firmware with another frequency, on a 433 MHz radio and antenna.
+
+## Install
+
+With [PlatformIO](https://platformio.org/):
+
+```
+pio run -t upload
+```
+
+Flashing replaces LilyGO's own firmware. To keep a copy first: `esptool.py read_flash 0 0x400000 original.bin`.
+If the board does not appear on USB, hold **BOOT**, press and release **RESET**, then let go of BOOT.
+
+## Set up with a phone
+
+With no call sign set, setup opens by itself. Later: double tap, **Phone setup**.
+
+1. Scan the code on the screen (or join the Wi-Fi network shown, with the password shown).
+2. If the page does not open, go to `http://192.168.4.1`.
+3. Enter your call sign, **Save**, then hold BOOT to leave.
+
+Nothing is transmitted while setup is open. It closes after 10 minutes.
+
+| Setting | Default | |
+|---|---|---|
+| Call sign | none | required to transmit |
+| Frequency | 915.000 MHz | 902.1 to 927.9, or 420.1 to 449.9 |
+| Spreading factor | SF7 | 5 to 8; must be the same on every unit |
+| Speech | 3200 bit/s | 3200, 2400, 2400 EC or 1600; a receiver follows the sender's |
+| Transmit power | 22 dBm | 2 to 22 |
+| Speaker volume, microphone gain | 7, 18 dB | |
+| MVSR board version | V1.1 | |
+| Parrot | off | |
+
+The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, `freq 915.000`, `sf 7`, `rate 2400ec`, `power 10`, `parrot 1`, ...
+
+## The one button
+
+| BOOT | |
+|---|---|
+| hold | talk (30 seconds at most); let go to listen |
+| tap | who was last heard, signal and packets received |
+| double tap | settings menu: tap moves, hold changes |
+
+The menu has Volume, Speech, Power, **Mic test** (records 3 s, plays it back plain and then through Codec2; transmits nothing), Phone setup,
+**Speaker test**, Parrot and Exit.
+
+## Parrot: range testing alone
+
+Turn **Parrot** on in one unit and leave it somewhere high. Talk into the other: about a second after you finish, the parrot sends your own audio data
+back, in your speech mode, with lost packets still missing. Your screen shows how many packets came back and how strong the signal was each way (the
+parrot's reading of you needs about 2 seconds of speech). The parrot only echoes **its own call sign** (any number after the dash), and it uses its
+own transmit power.
+
+## Screens
+
+Drawn by `tools/preview.sh` with the firmware's own drawing code and sample values; not photographs. The code square in screen 8 is a stand-in.
+
+![Screens](docs/screens.png)
+
+## What has been tried
+
+* Voice both ways between two units, with different speech settings on each. The parrot with 2400 EC, 3200 and 1600.
+* About 200 m on foot to a parrot with its antenna in a house window. Height matters a great deal.
+* Not measured: battery life, and whether the charge indicator is accurate. Error correction has not been compared at the edge of range.
+
+The voice packets are those of [lora-aprs-pager](https://github.com/radiohound/lora-aprs-pager), so its **Monitor voice channel** should hear this
+on 433 MHz with matching settings. That has **not been tried**.
+
+## Licence and credits
+
+[MIT](LICENSE), except for the parts below. `src/pager/` comes from lora-aprs-pager (MIT), with the parrot and open-channel changes.
+
+* **Codec2** by David Rowe and contributors, **LGPL 2.1**, through Phil Schatzmann's [arduino-codec2](https://github.com/pschatzmann/arduino-codec2),
+  unchanged and pinned in `platformio.ini`, so you can rebuild with your own version.
+* [RadioLib](https://github.com/jgromes/RadioLib) (MIT), [U8g2](https://github.com/olikraus/u8g2) (BSD 2-clause, with its fonts' own notices),
+  Arduino-ESP32 (LGPL 2.1).
+* `src/speech.pcm`, the speaker test, is speech made with PicoTTS (Apache 2.0).
+* Pin numbers from LilyGO's [T3-S3-MVSRBoard](https://github.com/Xinyuan-LilyGO/T3-S3-MVSRBoard) repository.
