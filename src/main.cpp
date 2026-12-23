@@ -150,7 +150,17 @@ static void micTest() {
   Serial.printf("mic test: %d samples, peak %d of 32767\n", n, peak);
   if (n < N) { testScreen("mic failed"); delay(2000); }
   else {
-    testScreen("playing");
+    int clipped = 0; for (int i = 0; i < N; i++) if (abs(in[i]) >= 32700) clipped++;
+    Serial.printf("mic test: %d clipped samples\n", clipped);
+    testScreen("plain");                         // first the recording itself, then the same through Codec2: what is heard only in the second is the codec
+    {
+      memset(vsUpHist, 0, sizeof vsUpHist); int m = 0;
+      for (int i = 0; i + 160 <= N; i += 160) { feedLoopWDT(); vsUpsample(in + i, 160, out + m); m += 320; }
+      const float boost = min(16.0f, 20000.0f / max(1, peak));
+      for (int i = 0; i < m; i++) out[i] = (int16_t)constrain((int)(out[i] * boost), -32768, 32767);
+      static int none = 0; spkPlaySamples(none, out, m);
+    }
+    delay(400); testScreen("Codec2");
     const int mode = vl::modeFromRate(S.rate), spf = vl::frameSamples(mode);
     CODEC2 *c = codec2_create(mode == vl::MODE_3200 ? CODEC2_MODE_3200 : mode == vl::MODE_1600 ? CODEC2_MODE_1600 : CODEC2_MODE_2400);
     if (c) {
