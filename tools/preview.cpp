@@ -20,4 +20,9 @@ int main() {
   u.screen = SC_LAST; snprintf(u.lastFrom, sizeof u.lastFrom, "K6ATV-9"); u.lastAge = 12; u.lastRssi = -97; u.lastGot = 42; u.lastTotal = 42; save(&g, u, "4");
   u.screen = SC_MENU; u.menuRow = 0; save(&g, u, "5");
   u.screen = SC_NOCALL; u.me[0] = 0; save(&g, u, "6");
+  u.screen = SC_MENU; u.menuRow = 4; save(&g, u, "7");
+  u.screen = SC_JOIN; snprintf(u.apName, sizeof u.apName, "Walkie-1558"); snprintf(u.apPass, sizeof u.apPass, "k7mq2xpa"); u.qrSize = 29;
+  for (int y = 0; y < 29; y++) { u.qr[y] = 0; for (int x = 0; x < 29; x++) if ((x * 7 + y * 13 + x * y) % 5 < 2) u.qr[y] |= 1ULL << x; }
+  save(&g, u, "8");
+  u.screen = SC_JOINED; save(&g, u, "9");
 }

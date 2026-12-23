@@ -8,9 +8,9 @@ for f in "$C"/*.c; do o="$OUT/obj/$(basename "$f" .c).o"; [ -f "$o" ] || cc -Os 
 c++ -std=c++17 -I"$C" tools/preview.cpp "$OUT"/obj/*.o -Wl,-dead_strip -o "$OUT/preview"
 cd "$OUT" && ./preview && python3 - <<'P'
 from PIL import Image, ImageDraw, ImageFont
-caps=['1  Waiting','2  Holding the button','3  Hearing someone','4  Last heard (tap)','5  Settings (double tap)','6  First start']
+caps=['1  Waiting','2  Holding the button','3  Hearing someone','4  Last heard (tap)','5  Settings (double tap)','6  First start','7  Settings, scrolled','8  Phone setup (code is a stand-in)','9  Phone joined']
 S,G=5,30; W,H=640,320
-out=Image.new('RGB',(2*W+3*G,3*(H+34)+4*G),(245,245,245)); d=ImageDraw.Draw(out); f=ImageFont.load_default(24)
+out=Image.new('RGB',(2*W+3*G,5*(H+34)+6*G),(245,245,245)); d=ImageDraw.Draw(out); f=ImageFont.load_default(24)
 for i,c in enumerate(caps):
     im=Image.open(f'{i+1}.pbm').convert('L').point(lambda v:255 if v<128 else 0)   # in a PBM, 1 reads as black
     col=Image.new('RGB',im.size,(10,10,14)); col.paste((120,220,255),(0,0),im)

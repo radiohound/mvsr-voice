@@ -10,6 +10,7 @@
 #include "codec2.h"
 #include "pins.h"
 #include "audio.h"
+#include "settings.h"
 #include "button.h"
 #include "ui.h"
 #include "pager/voicelink.h"
@@ -22,22 +23,21 @@ static SX1262 radio = new Module(LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY);
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
 static Preferences prefs;
 
-struct Settings { char call[12]; double freq; int sf, rate, power, volume, mic, gain; };
-static Settings S = {"", 915.0, 7, 3200, 22, 7, 11, 18};
+static Settings S = DEFAULTS;
 
 static Button btn;
 static UiState ui;
 static bool restartSession = false;              // the radio settings changed: leave vsRun and set up again
 static bool menuOpen = false, showLast = false, radioOk = false;
 static uint32_t menuAt = 0, lastShownAt = 0, drawAt = 0;
-static bool lastMenuHold = false, testWanted = false;
+static bool lastMenuHold = false, testWanted = false, setupWanted = false;
 static int lastMode = 0;
 static char lastFrom[12] = ""; static int lastRssi = 0, lastGot = 0, lastTotal = 0; static uint32_t lastAt = 0;
 static int battery = -1; static uint32_t batteryAt = 0;
 
-static const char *speechName() { return S.rate == vl::RATE_2400EC ? "2400 EC" : S.rate == 3200 ? "3200" : S.rate == 1600 ? "1600" : "2400"; }
 static void applyVolume() { spkGain = spkGain256((uint8_t)(0xBF + (S.volume - 7) * 8)); }       // 4 dB a step, 7 = unchanged
 static void applyGain() { micGain = powf(10.0f, S.gain / 20.0f); }
+static void applyAll() { micType = S.mic; applyVolume(); applyGain(); }       // frequency, SF, rate and power are taken when the session starts
 
 static void load() {
   prefs.begin("voice", false);
@@ -51,33 +51,19 @@ static void save() {
 }
 
 // ---- serial settings
-static bool callOk(const char *c) {
-  const int n = strlen(c); if (n < 3 || n > 9) return false;
-  bool letter = false, digit = false;
-  for (int i = 0; i < n; i++) { if (isalpha((unsigned char)c[i])) letter = true; else if (isdigit((unsigned char)c[i])) digit = true; else if (c[i] != '-') return false; }
-  return letter && digit;
-}
-static bool freqOk(double f) { return (f >= 902.1 && f <= 927.9) || (f >= 420.1 && f <= 449.9); }
 static void show() {
   Serial.printf("call %s\nfreq %.3f MHz\nsf %d\nrate %s\npower %d dBm\nvolume %d\nmic %d (MVSR V1.%d)\ngain %d dB\nradio %s\n",
-                S.call[0] ? S.call : "(not set)", S.freq, S.sf, speechName(), S.power, S.volume, S.mic, S.mic - 10, S.gain, radioOk ? "ok" : "NOT STARTED");
+                S.call[0] ? S.call : "(not set)", S.freq, S.sf, rateName(S.rate), S.power, S.volume, S.mic, S.mic - 10, S.gain, radioOk ? "ok" : "off (setup open, or it did not start)");
 }
 static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
   if (!strcmp(line, "show")) { show(); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
-  bool ok = false;
-  if (!strcmp(line, "call")) { for (char *p = arg; *p; p++) *p = toupper((unsigned char)*p); ok = callOk(arg); if (ok) { strncpy(S.call, arg, sizeof S.call - 1); restartSession = true; } }
-  else if (!strcmp(line, "freq")) { const double f = atof(arg); ok = freqOk(f); if (ok) { S.freq = f; restartSession = true; } }
-  else if (!strcmp(line, "sf")) { const int v = atoi(arg); ok = v >= 5 && v <= 8; if (ok) { S.sf = v; restartSession = true; } }
-  else if (!strcmp(line, "rate")) { const int v = !strcasecmp(arg, "2400ec") ? vl::RATE_2400EC : atoi(arg); ok = v == 1600 || v == 2400 || v == 3200 || v == vl::RATE_2400EC; if (ok) { S.rate = v; restartSession = true; } }
-  else if (!strcmp(line, "power")) { const int v = atoi(arg); ok = v >= 2 && v <= 22; if (ok) { S.power = v; restartSession = true; } }
-  else if (!strcmp(line, "volume")) { const int v = atoi(arg); ok = v >= 1 && v <= 10; if (ok) { S.volume = v; applyVolume(); } }
-  else if (!strcmp(line, "mic")) { const int v = atoi(arg); ok = v == 10 || v == 11; if (ok) { S.mic = v; micType = v; } }
-  else if (!strcmp(line, "gain")) { const int v = atoi(arg); ok = v >= 0 && v <= 36; if (ok) { S.gain = v; applyGain(); } }
-  if (!ok) { Serial.println("commands: show | test | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
+  if (!strcmp(line, "setup")) { setupWanted = restartSession = true; return; }
+  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
   const int sf = S.sf, rate = S.rate; vl::fixVoiceParams(S.sf, S.rate);
-  if (sf != S.sf || rate != S.rate) Serial.printf("sf %d cannot keep up with that speech rate: now sf %d, rate %s\n", sf, S.sf, speechName());
+  if (sf != S.sf || rate != S.rate) Serial.printf("sf %d cannot keep up with that speech rate: now sf %d, rate %s\n", sf, S.sf, rateName(S.rate));
+  applyAll(); if (strcmp(line, "volume") && strcmp(line, "gain") && strcmp(line, "mic")) restartSession = true;
   save(); show();
 }
 static void serialPoll() {
@@ -99,6 +85,7 @@ static void changeRow() {
     static const int P[] = {2, 5, 10, 14, 17, 20, 22}; int i = 0; while (i < 7 && P[i] <= S.power) i++; S.power = P[i % 7];
     vsDbm = S.power; radio.setOutputPower(S.power);
   } else if (ui.menuRow == 3) { testWanted = true; menuOpen = false; }
+  else if (ui.menuRow == 4) { setupWanted = restartSession = true; menuOpen = false; }
   else { menuOpen = false; }
   save();
 }
@@ -127,7 +114,7 @@ static void draw() {
     batteryAt = now; const int mv = analogReadMilliVolts(PIN_BATTERY) * 2;
     battery = mv < 2500 ? -1 : constrain((mv - 3300) * 100 / 850, 0, 100);
   }
-  strncpy(ui.me, S.call, sizeof ui.me - 1); ui.freq = S.freq; ui.sf = S.sf; ui.speech = speechName(); ui.battery = battery; ui.volume = S.volume; ui.power = S.power;
+  strncpy(ui.me, S.call, sizeof ui.me - 1); ui.freq = S.freq; ui.sf = S.sf; ui.speech = rateName(S.rate); ui.battery = battery; ui.volume = S.volume; ui.power = S.power;
   ui.note = !radioOk ? "RADIO NOT STARTED" : (vsUi.noteUntil && (int32_t)(vsUi.noteUntil - now) > 0) ? vsUi.note : nullptr;
   ui.nbars = 0;
   if (vsUi.mode == 1 || vsUi.mode == 2) for (int i = vsUi.traceN > 40 ? vsUi.traceN - 40 : 0; i < vsUi.traceN; i++)
@@ -185,6 +172,8 @@ static void service() {
   draw();
 }
 
+#include "setup.h"
+
 // ---- the hooks the voice session calls
 static bool hwSpeak(bool (*next)(SpkSend &)) { static int none = 0; return spkPlayStream(none, next); }
 static bool hwSessionOn() { return !restartSession; }
@@ -207,7 +196,7 @@ void setup() {
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   pinMode(SPK_SD, OUTPUT); digitalWrite(SPK_SD, LOW);
   vsRingP = (int16_t (*)[8192])psTable(sizeof(int16_t) * 8192);
-  load(); micType = S.mic; applyVolume(); applyGain();
+  load(); applyAll(); setupWanted = !S.call[0];
   oled.setBusClock(700000); oled.begin();
   SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_CS);
   vsDump = false;
@@ -216,6 +205,8 @@ void setup() {
 
 void loop() {
   restartSession = false;
+  if (setupWanted) { setupWanted = false; if (radioOk) radio.standby(); radioOk = false; runSetup(); btn = Button(); if (digitalRead(PIN_BUTTON) == LOW) { btn.raw = btn.down = btn.holding = true; lastMenuHold = true; } restartSession = false; drawAt = 0; }     // the hold that closed setup does not transmit
+  lastMode = 0;
   radioOk = radioStart();
   if (!radioOk) { drawAt = 0; while (!restartSession) { service(); delay(20); if (millis() % 5000 < 25) break; } return; }        // try again every few seconds
   vsOpen = true;
