@@ -4,6 +4,8 @@ Walkie-talkie firmware for the **900 MHz (868/915 MHz) version of LilyGO's T3-S3
 board (microphone and speaker). Speech is coded with Codec2 and sent
 as LoRa packets on one open channel: everyone on the same frequency and spreading factor hears everyone.
 
+**[Install it from your browser](https://radiohound.github.io/mvsr-voice/)** (Chrome or Edge on a computer).
+
 > **Experimental.** It works on two 915 MHz units indoors and around a neighbourhood. It has not had long use.
 
 ## Before you transmit

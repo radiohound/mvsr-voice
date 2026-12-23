@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install mvsr-voice: LoRa walkie-talkie for the LilyGO T3-S3 MVSR (900 MHz)</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#f4f6f9; --card:#fff; --ink:#17202b; --soft:#5b6675; --line:#dfe4ea; --accent:#0f7b6c; --on:#fff; --warn:#fff6da; --wline:#e5b84b; --code:#eef1f5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f141a; --card:#171e26; --ink:#e8edf3; --soft:#9aa7b6; --line:#2a3441; --accent:#2bb7a2; --on:#06201c; --warn:#2b2411; --wline:#7d6424; --code:#222c37; } }
+  * { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+  a { color:var(--accent); } header { background:linear-gradient(135deg,#0b1f2a,#10685b); color:#f2fbf9; padding:36px 22px; } header div, main, footer { max-width:760px; margin:0 auto; }
+  h1 { margin:0 0 8px; font-size:30px; line-height:1.15; } header p { margin:0; color:#cfe9e4; } main { padding:22px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin-bottom:18px; } .warn { background:var(--warn); border-color:var(--wline); }
+  h2 { font-size:20px; margin:0 0 10px; } li { margin-bottom:10px; } code { background:var(--code); border-radius:5px; padding:1px 5px; font-size:14px; }
+  pre { background:var(--code); border-radius:8px; padding:12px; overflow-x:auto; font-size:13px; }
+  .btn { font:inherit; font-size:18px; font-weight:700; border:0; border-radius:10px; padding:13px 28px; background:var(--accent); color:var(--on); cursor:pointer; }
+  .nope { display:block; background:var(--warn); border:1px solid var(--wline); border-radius:10px; padding:10px 14px; } .small { color:var(--soft); font-size:14px; }
+  img { max-width:100%; border-radius:8px; } summary { cursor:pointer; font-weight:600; } footer { padding:0 22px 40px; color:var(--soft); font-size:13.5px; }
+</style>
+<script type="module" src="vendor/esp-web-tools/install-button.js"></script>
+</head>
+<body>
+<header><div>
+  <h1>A LoRa walkie-talkie from your LilyGO voice kit</h1>
+  <p>mvsr-voice for the <b>900 MHz</b> (868/915) <b>T3-S3 MVSR</b>. Install it from your browser; no programming tools needed.</p>
+</div></header>
+<main>
+  <section class="card warn">
+    <h2>Before you start</h2>
+    <ul>
+      <li>Only for the <b>T3-S3 with the SX1262 radio and the MVSR board</b>, 900 MHz version.</li>
+      <li><b>It transmits.</b> The default mode needs an amateur radio licence. Without one, choose <b>Unlicensed, US</b> on the setup page
+        (<a href="https://github.com/radiohound/mvsr-voice#before-you-transmit">read what that does and does not cover</a>).</li>
+      <li>It <b>replaces LilyGO's firmware</b>. This page keeps no copy (<a href="#restore">how to keep one</a>).</li>
+      <li>Fit the antenna first. It is experimental.</li>
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Install</h2>
+    <ol>
+      <li>Use <b>Chrome or Edge on a computer</b>.</li>
+      <li>Connect the walkie-talkie with a USB-C <b>data</b> cable.</li>
+      <li>Click Install and choose its port.
+        <p><esp-web-install-button manifest="manifest.json">
+          <button class="btn" slot="activate">Install</button>
+          <span class="nope" slot="unsupported">This browser cannot install firmware. Open this page in <b>Chrome</b> or <b>Edge</b> on a computer.</span>
+          <span class="nope" slot="not-allowed">Installing only works from a secure (https) page.</span>
+        </esp-web-install-button></p>
+        <span class="small">Build {{VERSION}} ({{DATE}}). Updating? Leave <b>Erase device</b> unticked to keep your settings.
+        Cannot connect? Hold <b>BOOT</b>, tap <b>RESET</b>, let go of BOOT, and try again.</span></li>
+      <li>Tap <b>RESET</b>. With no call sign or name saved, phone setup opens: scan the code on the screen (tap BOOT to hear the password),
+        fill in the page, <b>Save</b>, then hold BOOT.</li>
+      <li>Hold <b>BOOT</b> to talk. You need a second unit to hear you.</li>
+    </ol>
+  </section>
+  <section class="card">
+    <h2>The screens</h2>
+    <img src="screens.png" alt="The walkie-talkie's screens, drawn by the firmware's own code">
+  </section>
+  <section class="card" id="restore">
+    <details>
+      <summary>Keeping or restoring the firmware that is on it now</summary>
+      <p>Before installing, with <code>esptool</code> installed and the board in download mode:</p>
+      <pre>python -m esptool --chip esp32s3 --port PORT read_flash 0 0x400000 original.bin</pre>
+      <p>To put it back:</p>
+      <pre>python -m esptool --chip esp32s3 --port PORT write_flash 0 original.bin</pre>
+    </details>
+  </section>
+</main>
+<footer><a href="https://github.com/radiohound/mvsr-voice">Source, documentation and licences</a> (MIT; includes Codec2, LGPL 2.1, rebuildable from that source) &middot;
+Installing uses <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a> (<a href="vendor/esp-web-tools/LICENSE">Apache 2.0</a>)</footer>
+</body>
+</html>
