@@ -7,8 +7,8 @@
 #include <string>
 #include "pager/voicelink.h"
 
-struct Settings { char call[12]; double freq; int sf, rate, power, volume, mic, gain; };
-static const Settings DEFAULTS = {"", 915.0, 7, 3200, 22, 7, 11, 18};
+struct Settings { char call[12]; double freq; int sf, rate, power, volume, mic, gain, parrot; };
+static const Settings DEFAULTS = {"", 915.0, 7, 3200, 22, 7, 11, 18, 0};
 
 static bool callOk(const char *c) {
   const int n = strlen(c); if (n < 3 || n > 9) return false;
@@ -40,9 +40,10 @@ static bool settingSet(Settings &s, const char *key, const char *val) {
   if (!strcmp(key, "volume") && v >= 1 && v <= 10) { s.volume = v; return true; }
   if (!strcmp(key, "mic") && (v == 10 || v == 11)) { s.mic = v; return true; }
   if (!strcmp(key, "gain") && v >= 0 && v <= 36) { s.gain = v; return true; }
+  if (!strcmp(key, "parrot") && (v == 0 || v == 1)) { s.parrot = v; return true; }
   return false;
 }
-static const char *SETTING_KEYS[] = {"call", "freq", "sf", "rate", "power", "volume", "mic", "gain"};
+static const char *SETTING_KEYS[] = {"call", "freq", "sf", "rate", "power", "volume", "mic", "gain", "parrot"};
 
 // The whole form: all or nothing. get(key, value) gives a field. msg says what was wrong, or what was saved and changed to fit.
 template <class Get> static bool settingsForm(Settings &s, Get get, std::string &msg) {
@@ -89,6 +90,8 @@ static std::string setupPage(const Settings &s, const std::string &msg, bool ok)
   h += "<label>Speaker volume<output id=v>" + std::to_string(s.volume) + "</output></label><input type=range name=volume min=1 max=10 value=" + std::to_string(s.volume) + " oninput='v.value=this.value'>";
   h += "<label>Microphone gain<output id=g>" + std::to_string(s.gain) + " dB</output></label><input type=range name=gain min=0 max=36 value=" + std::to_string(s.gain) + " oninput=\"g.value=this.value+' dB'\">";
   h += "<label>MVSR board version</label>" + optionList("mic", MV, MVN, 2, s.mic);
+  static const int PR[] = {0, 1}; static const char *const PRN[] = {"Off", "On: echo my own call sign"};
+  h += "<label>Parrot (leave one at home for range tests)</label>" + optionList("parrot", PR, PRN, 2, s.parrot);
   h += "<button>Save</button></form><small>Transmitting needs an amateur licence.</small></body></html>";
   return h;
 }

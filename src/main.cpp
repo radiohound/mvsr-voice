@@ -40,23 +40,26 @@ static int battery = -1; static uint32_t batteryAt = 0;
 
 static void applyVolume() { spkGain = spkGain256((uint8_t)(0xBF + (S.volume - 7) * 8)); }       // 4 dB a step, 7 = unchanged
 static void applyGain() { micGain = powf(10.0f, S.gain / 20.0f); }
-static void applyAll() { micType = S.mic; applyVolume(); applyGain(); }       // frequency, SF, rate and power are taken when the session starts
+static void applyParrot();
+static void applyAll() { micType = S.mic; applyVolume(); applyGain(); applyParrot(); }       // frequency, SF, rate and power are taken when the session starts
+
+static bool showEcho = false; static uint32_t echoAt = 0;
 
 static void load() {
   prefs.begin("voice", false);
   prefs.getString("call", S.call, sizeof S.call);
   S.freq = prefs.getDouble("freq", S.freq); S.sf = prefs.getInt("sf", S.sf); S.rate = prefs.getInt("rate", S.rate);
-  S.power = prefs.getInt("power", S.power); S.volume = prefs.getInt("volume", S.volume); S.mic = prefs.getInt("mic", S.mic); S.gain = prefs.getInt("gain", S.gain);
+  S.power = prefs.getInt("power", S.power); S.volume = prefs.getInt("volume", S.volume); S.mic = prefs.getInt("mic", S.mic); S.gain = prefs.getInt("gain", S.gain); S.parrot = prefs.getInt("parrot", S.parrot);
 }
 static void save() {
   prefs.putString("call", S.call); prefs.putDouble("freq", S.freq); prefs.putInt("sf", S.sf); prefs.putInt("rate", S.rate);
-  prefs.putInt("power", S.power); prefs.putInt("volume", S.volume); prefs.putInt("mic", S.mic); prefs.putInt("gain", S.gain);
+  prefs.putInt("power", S.power); prefs.putInt("volume", S.volume); prefs.putInt("mic", S.mic); prefs.putInt("gain", S.gain); prefs.putInt("parrot", S.parrot);
 }
 
 // ---- serial settings
 static void show() {
-  Serial.printf("call %s\nfreq %.3f MHz\nsf %d\nrate %s\npower %d dBm\nvolume %d\nmic %d (MVSR V1.%d)\ngain %d dB\nradio %s\n",
-                S.call[0] ? S.call : "(not set)", S.freq, S.sf, rateName(S.rate), S.power, S.volume, S.mic, S.mic - 10, S.gain, radioOk ? "ok" : "off (setup open, or it did not start)");
+  Serial.printf("call %s\nfreq %.3f MHz\nsf %d\nrate %s\npower %d dBm\nvolume %d\nmic %d (MVSR V1.%d)\ngain %d dB\nparrot %s\nradio %s\n",
+                S.call[0] ? S.call : "(not set)", S.freq, S.sf, rateName(S.rate), S.power, S.volume, S.mic, S.mic - 10, S.gain, S.parrot ? "on" : "off", radioOk ? "ok" : "off (setup open, or it did not start)");
 }
 static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
@@ -65,10 +68,10 @@ static void command(char *line) {
   if (!strcmp(line, "say")) { sayWanted = true; return; }
   if (!strcmp(line, "loop")) { loopWanted = true; return; }
   if (!strcmp(line, "setup")) { setupWanted = restartSession = true; return; }
-  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | say | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
+  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | say | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36 | parrot 0|1"); return; }
   const int sf = S.sf, rate = S.rate; vl::fixVoiceParams(S.sf, S.rate);
   if (sf != S.sf || rate != S.rate) Serial.printf("sf %d cannot keep up with that speech rate: now sf %d, rate %s\n", sf, S.sf, rateName(S.rate));
-  applyAll(); if (strcmp(line, "volume") && strcmp(line, "gain") && strcmp(line, "mic")) restartSession = true;
+  applyAll(); if (strcmp(line, "volume") && strcmp(line, "gain") && strcmp(line, "mic") && strcmp(line, "parrot")) restartSession = true;
   save(); show();
 }
 static void serialPoll() {
@@ -92,6 +95,7 @@ static void changeRow() {
   } else if (ui.menuRow == 3) { testWanted = true; menuOpen = false; }
   else if (ui.menuRow == 4) { setupWanted = restartSession = true; menuOpen = false; }
   else if (ui.menuRow == 5) { sayWanted = true; menuOpen = false; }
+  else if (ui.menuRow == 6) { S.parrot = !S.parrot; applyParrot(); }
   else { menuOpen = false; }
   save();
 }
@@ -103,10 +107,11 @@ static void buttonPoll() {
     else if (e == Button::DOUBLE_TAP) { ui.menuRow = (ui.menuRow + 2) % MENU_ROWS; menuAt = now; }       // two quick taps are two steps
     else if (e == Button::HOLD_START) { changeRow(); menuAt = now; lastMenuHold = true; }
     if (now - menuAt > 15000) menuOpen = false;
-  } else if (e == Button::DOUBLE_TAP) { menuOpen = true; menuAt = now; ui.menuRow = 0; showLast = false; }
-  else if (e == Button::TAP) { showLast = !showLast; lastShownAt = now; }
+  } else if (e == Button::DOUBLE_TAP) { menuOpen = true; menuAt = now; ui.menuRow = 0; showLast = showEcho = false; }
+  else if (e == Button::TAP) { if (showEcho) showEcho = false; else { showLast = !showLast; lastShownAt = now; } }
   if (!btn.holding) lastMenuHold = false;
   if (showLast && now - lastShownAt > 8000) showLast = false;
+  if (showEcho && (now - echoAt > 30000 || btn.holding)) showEcho = false;
 }
 // Held to talk: only outside the menu, and not the same press that just left it.
 static bool talkHeld() { buttonPoll(); return btn.holding && !menuOpen && !lastMenuHold && S.call[0]; }
@@ -120,14 +125,16 @@ static void draw() {
     batteryAt = now; const int mv = analogReadMilliVolts(PIN_BATTERY) * 2;
     battery = mv < 2500 ? -1 : constrain((mv - 3300) * 100 / 850, 0, 100);
   }
-  strncpy(ui.me, S.call, sizeof ui.me - 1); ui.freq = S.freq; ui.sf = S.sf; ui.speech = rateName(S.rate); ui.battery = battery; ui.volume = S.volume; ui.power = S.power;
+  strncpy(ui.me, S.call, sizeof ui.me - 1); ui.freq = S.freq; ui.sf = S.sf; ui.speech = rateName(S.rate); ui.battery = battery; ui.volume = S.volume; ui.power = S.power; ui.parrot = S.parrot;
   ui.note = !radioOk ? "RADIO NOT STARTED" : (vsUi.noteUntil && (int32_t)(vsUi.noteUntil - now) > 0) ? vsUi.note : nullptr;
   ui.nbars = 0;
   if (vsUi.mode == 1 || vsUi.mode == 2) for (int i = vsUi.traceN > 40 ? vsUi.traceN - 40 : 0; i < vsUi.traceN; i++)
     ui.bars[ui.nbars++] = vsUi.traceMic ? vsUi.trace[i] : constrain((vsUi.trace[i] + 125) * 100 / 90, 0, 100);
   if (vsUi.mode == 1) { ui.screen = SC_TALK; ui.talkSec = vsUi.talkedMs / 1000; }
   else if (vsUi.mode == 2) { ui.screen = SC_RX; strncpy(ui.peer, vsUi.peerCallOk ? vsUi.peerCall : "", sizeof ui.peer - 1); ui.rssi = (int)lroundf(vsUi.rssi); ui.snr = vsUi.snr; }
-  else if (menuOpen) ui.screen = SC_MENU;
+  else if (menuOpen && vsUi.mode != 3) ui.screen = SC_MENU;
+  else if (showEcho) { ui.screen = SC_ECHO; ui.lastAge = (now - echoAt) / 1000; }
+  else if (vsUi.mode == 3 || (vsParrot && !showLast)) { ui.screen = SC_PARROT; ui.echoing = vsUi.mode == 3; ui.echoed = vsEchoed; strncpy(ui.lastFrom, lastFrom, sizeof ui.lastFrom - 1); ui.lastRssi = lastRssi; }
   else if (showLast) { ui.screen = SC_LAST; strncpy(ui.lastFrom, lastFrom, sizeof ui.lastFrom - 1); ui.lastAge = (now - lastAt) / 1000; ui.lastRssi = lastRssi; ui.lastGot = lastGot; ui.lastTotal = lastTotal; }
   else ui.screen = S.call[0] ? SC_IDLE : SC_NOCALL;
   uiDraw(oled.getU8g2(), ui);
@@ -216,7 +223,11 @@ static void service() {
   if (vsUi.mode != lastMode) {
     if (lastMode == 2 && vsUi.rxGot > 0) {       // a transmission just ended: keep it for the "last heard" screen
       strncpy(lastFrom, vsUi.peerCallOk ? vsUi.peerCall : "unknown", sizeof lastFrom - 1);
-      lastRssi = (int)lroundf(vsUi.rssi); lastGot = vsUi.rxGot; lastTotal = vsUi.rxTotal; lastAt = millis(); showLast = true; lastShownAt = millis();
+      lastRssi = (int)lroundf(vsUi.rssi); lastGot = vsUi.rxGot; lastTotal = vsUi.rxTotal; lastAt = millis(); showLast = !vsParrot; lastShownAt = millis();
+      if (vsRxEcho && vsSentPackets > 0) {       // our own words coming back from a parrot
+        showEcho = true; showLast = false; echoAt = millis(); ui.echoGot = vsUi.rxGot; ui.echoSent = vsSentPackets; ui.echoMine = lastRssi; ui.echoTheirs = vsUi.haveSig ? vsUi.sigRssi : 0;
+        Serial.printf("echo: %d of %d packets, heard here %d dBm, the parrot heard us %d dBm\n", ui.echoGot, ui.echoSent, ui.echoMine, ui.echoTheirs);
+      }
     }
     lastMode = vsUi.mode; drawAt = 0;
   }
@@ -230,6 +241,8 @@ static void service() {
   if (loopWanted && vsUi.mode == 0 && !vsReceiving) { loopWanted = false; loopTest(); radio.startReceive(); }
   draw();
 }
+
+static void applyParrot() { vsParrot = S.parrot && S.call[0]; }
 
 #include "setup.h"
 

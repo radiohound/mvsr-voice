@@ -4,7 +4,7 @@
 #include <string.h>
 #include <stdint.h>
 
-enum UiScreen { SC_IDLE, SC_TALK, SC_RX, SC_LAST, SC_MENU, SC_NOCALL, SC_TEST, SC_JOIN, SC_JOINED };
+enum UiScreen { SC_IDLE, SC_TALK, SC_RX, SC_LAST, SC_MENU, SC_NOCALL, SC_TEST, SC_JOIN, SC_JOINED, SC_PARROT, SC_ECHO };
 static const int UI_QR_MAX = 29;
 struct UiState {
   UiScreen screen = SC_IDLE;
@@ -18,10 +18,11 @@ struct UiState {
   int menuRow = 0, volume = 7, power = 22;
   char apName[16] = "", apPass[12] = ""; int qrSize = 0; unsigned long long qr[UI_QR_MAX] = {0};
   bool speaker = false;                          // the test screen: speaker test, not mic test
+  bool parrot = false, echoing = false; int echoed = 0, echoGot = 0, echoSent = 0, echoMine = 0, echoTheirs = 0;      // echoTheirs 0 = not told
   const char *note = nullptr;                    // a short remark over the bottom line
 };
 
-static const int MENU_ROWS = 7, MENU_SHOWN = 5;
+static const int MENU_ROWS = 8, MENU_SHOWN = 5;
 
 static void uiText(u8g2_t *g, const uint8_t *font, int x, int y, const char *s) { u8g2_SetFont(g, font); u8g2_DrawStr(g, x, y, s); }
 static void uiCenter(u8g2_t *g, const uint8_t *font, int y, const char *s) { u8g2_SetFont(g, font); u8g2_DrawStr(g, (128 - (int)u8g2_GetStrWidth(g, s)) / 2, y, s); }
@@ -59,6 +60,21 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
       uiCenter(g, u8g2_font_helvB12_tr, 47, "192.168.4.1");
       uiCenter(g, u8g2_font_helvR08_tf, 62, "hold BOOT to exit");
       break;
+    case SC_PARROT:
+      uiHead(g, u, "PARROT");
+      snprintf(s, sizeof s, "%.3f", u.freq); uiCenter(g, u8g2_font_logisoso22_tn, 39, s);
+      if (u.echoing) snprintf(s, sizeof s, "echoing..."); else snprintf(s, sizeof s, "echoed %d", u.echoed);
+      uiCenter(g, u8g2_font_helvR08_tf, 51, s);
+      if (u.lastFrom[0]) { snprintf(s, sizeof s, "last: %s  %d dBm", u.lastFrom, u.lastRssi); uiCenter(g, u8g2_font_helvR08_tf, 63, s); }
+      break;
+    case SC_ECHO:
+      uiHead(g, u, "STBY");
+      snprintf(s, sizeof s, "Echo: %d of %d", u.echoGot, u.echoSent); uiCenter(g, u8g2_font_helvB14_tr, 28, s);
+      snprintf(s, sizeof s, "I heard it  %d dBm", u.echoMine); uiCenter(g, u8g2_font_helvR08_tf, 40, s);
+      if (u.echoTheirs) snprintf(s, sizeof s, "it heard me  %d dBm", u.echoTheirs); else snprintf(s, sizeof s, "it heard me  --");
+      uiCenter(g, u8g2_font_helvR08_tf, 51, s);
+      snprintf(s, sizeof s, "%d s ago", u.lastAge); uiCenter(g, u8g2_font_helvR08_tf, 63, s);
+      break;
     case SC_TEST:
       uiCenter(g, u8g2_font_helvB10_tr, 14, u.speaker ? "SPEAKER TEST" : "MIC TEST");
       uiCenter(g, u8g2_font_helvB14_tr, 40, u.note ? u.note : "");
@@ -95,7 +111,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
       break;
     case SC_MENU: {
       uiText(g, u8g2_font_helvB08_tr, 2, 9, "SETTINGS"); u8g2_DrawHLine(g, 0, 12, 128);
-      const char *k[MENU_ROWS] = {"Volume", "Speech", "Power", "Mic test", "Phone setup", "Speaker test", "Exit"};
+      const char *k[MENU_ROWS] = {"Volume", "Speech", "Power", "Mic test", "Phone setup", "Speaker test", "Parrot", "Exit"};
       const int top = u.menuRow >= MENU_SHOWN ? u.menuRow - MENU_SHOWN + 1 : 0;
       for (int i = top; i < top + MENU_SHOWN; i++) {
         const int y = 14 + (i - top) * 10;
@@ -103,7 +119,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
         u8g2_SetDrawColor(g, i == u.menuRow ? 0 : 1);
         uiText(g, u8g2_font_helvR08_tf, 4, y + 9, k[i]);
         s[0] = 0;
-        if (i == 0) snprintf(s, sizeof s, "%d", u.volume); else if (i == 1) snprintf(s, sizeof s, "%s", u.speech); else if (i == 2) snprintf(s, sizeof s, "%d dBm", u.power);
+        if (i == 0) snprintf(s, sizeof s, "%d", u.volume); else if (i == 1) snprintf(s, sizeof s, "%s", u.speech); else if (i == 2) snprintf(s, sizeof s, "%d dBm", u.power); else if (i == 6) snprintf(s, sizeof s, "%s", u.parrot ? "on" : "off");
         u8g2_DrawStr(g, 124 - u8g2_GetStrWidth(g, s), y + 9, s);
         u8g2_SetDrawColor(g, 1);
       }
