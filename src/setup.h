@@ -30,9 +30,11 @@ static void runSetup() {
   static bool routed = false;
   uint8_t mac[6];
   static const char alpha[] = "abcdefghjkmnpqrstuvwxyz23456789";             // no look-alike characters
-  for (int i = 0; i < 8; i++) ui.apPass[i] = alpha[esp_random() % (sizeof alpha - 1)];
-  ui.apPass[8] = 0;
-  WiFi.mode(WIFI_AP);
+  WiFi.mode(WIFI_AP);                            // first: the random numbers are only truly random with the radio on
+  if (prefs.getString("appass", ui.apPass, sizeof ui.apPass) != 9) {          // made once and kept, so a phone can remember it and a restart does not change it
+    for (int i = 0; i < 8; i++) ui.apPass[i] = alpha[esp_random() % (sizeof alpha - 1)];
+    ui.apPass[8] = 0; prefs.putString("appass", ui.apPass);
+  }
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
   WiFi.softAPmacAddress(mac); snprintf(ui.apName, sizeof ui.apName, "Walkie-%02X%02X", mac[4], mac[5]);
   const bool up = WiFi.softAP(ui.apName, ui.apPass);

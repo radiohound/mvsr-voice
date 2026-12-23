@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
+#include <WiFi.h>
 #include <Preferences.h>
 #include <RadioLib.h>
 #include <U8g2lib.h>
@@ -57,7 +58,7 @@ static void show() {
 }
 static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
-  if (!strcmp(line, "show")) { show(); return; }
+  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, last restart reason %d, phones joined %d\n", millis() / 1000, (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
   if (!strcmp(line, "setup")) { setupWanted = restartSession = true; return; }
   if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
