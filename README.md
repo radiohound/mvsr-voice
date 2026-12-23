@@ -1,6 +1,7 @@
-# mvsr-voice: push-to-talk voice over LoRa
+# mvsr-voice: push-to-talk voice over LoRa (900 MHz)
 
-Walkie-talkie firmware for the **LilyGO T3-S3 (SX1262) with the MVSR board** (microphone and speaker). Speech is coded with Codec2 and sent
+Walkie-talkie firmware for the **900 MHz (868/915 MHz) version of LilyGO's T3-S3 MVSR** voice kit: the T3-S3 with an SX1262 radio and the MVSR
+board (microphone and speaker). Speech is coded with Codec2 and sent
 as LoRa packets on one open channel: everyone on the same frequency and spreading factor hears everyone.
 
 > **Experimental.** It works on two 915 MHz units indoors and around a neighbourhood. It has not had long use.
@@ -65,6 +66,8 @@ Nothing is transmitted while setup is open. It closes after 10 minutes.
 | Speaker volume, microphone gain | 7, 18 dB | |
 | MVSR board version | V1.1 | |
 | Parrot | off | |
+| Tone when the other station finishes | on | phone page |
+| Screen off after a minute | on | phone page |
 
 The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, `freq 915.000`, `sf 7`, `rate 2400ec`, `power 10`, `parrot 1`, `unlicensed 1`, ...
 
