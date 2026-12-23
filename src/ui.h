@@ -17,10 +17,11 @@ struct UiState {
   char lastFrom[12] = ""; int lastAge = 0, lastRssi = 0, lastGot = 0, lastTotal = 0;
   int menuRow = 0, volume = 7, power = 22;
   char apName[16] = "", apPass[12] = ""; int qrSize = 0; unsigned long long qr[UI_QR_MAX] = {0};
+  bool speaker = false;                          // the test screen: speaker test, not mic test
   const char *note = nullptr;                    // a short remark over the bottom line
 };
 
-static const int MENU_ROWS = 6, MENU_SHOWN = 5;
+static const int MENU_ROWS = 7, MENU_SHOWN = 5;
 
 static void uiText(u8g2_t *g, const uint8_t *font, int x, int y, const char *s) { u8g2_SetFont(g, font); u8g2_DrawStr(g, x, y, s); }
 static void uiCenter(u8g2_t *g, const uint8_t *font, int y, const char *s) { u8g2_SetFont(g, font); u8g2_DrawStr(g, (128 - (int)u8g2_GetStrWidth(g, s)) / 2, y, s); }
@@ -59,7 +60,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
       uiCenter(g, u8g2_font_helvR08_tf, 62, "hold BOOT to exit");
       break;
     case SC_TEST:
-      uiCenter(g, u8g2_font_helvB10_tr, 14, "MIC TEST");
+      uiCenter(g, u8g2_font_helvB10_tr, 14, u.speaker ? "SPEAKER TEST" : "MIC TEST");
       uiCenter(g, u8g2_font_helvB14_tr, 40, u.note ? u.note : "");
       uiCenter(g, u8g2_font_helvR08_tf, 61, "nothing is transmitted");
       break;
@@ -94,7 +95,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
       break;
     case SC_MENU: {
       uiText(g, u8g2_font_helvB08_tr, 2, 9, "SETTINGS"); u8g2_DrawHLine(g, 0, 12, 128);
-      const char *k[MENU_ROWS] = {"Volume", "Speech", "Power", "Mic test", "Phone setup", "Exit"};
+      const char *k[MENU_ROWS] = {"Volume", "Speech", "Power", "Mic test", "Phone setup", "Speaker test", "Exit"};
       const int top = u.menuRow >= MENU_SHOWN ? u.menuRow - MENU_SHOWN + 1 : 0;
       for (int i = top; i < top + MENU_SHOWN; i++) {
         const int y = 14 + (i - top) * 10;

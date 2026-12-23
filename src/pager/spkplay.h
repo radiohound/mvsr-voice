@@ -2,7 +2,7 @@
 // needs it). A board's speaker.h includes this after defining SPK_PEAK, spkPlays, spkFails, SPK_SAMPLE(v) (a sample as it is handed to the
 // hardware) and spkBegin(xp) / spkEnd(xp, ok). false from the functions here = something did not answer.
 #pragma once
-#include <driver/i2s.h>
+// spkWriteBytes(data, bytes): the board's own (audio.h), true when all of it was taken.
 #include <esp_task_wdt.h>
 #include <vector>
 #include "tones.h"
@@ -18,7 +18,7 @@ struct SpkSend {
       if (from && stop && stop()) return;
       size_t k = n < 256 ? n : 256;
       for (size_t i = 0; i < k; i++) both[2 * i] = both[2 * i + 1] = from ? SPK_SAMPLE(from[i]) : 0;
-      size_t done = 0; ok = i2s_write(I2S_NUM_0, both, k * 4, &done, pdMS_TO_TICKS(2000)) == ESP_OK && done == k * 4;
+      ok = spkWriteBytes(both, k * 4);
       if (from) from += k;
       n -= k;
     }

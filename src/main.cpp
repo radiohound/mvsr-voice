@@ -23,6 +23,8 @@ SET_LOOP_TASK_STACK_SIZE(40 * 1024);             // Codec2 needs far more than t
 static SX1262 radio = new Module(LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY);
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, OLED_SCL, OLED_SDA);
 static Preferences prefs;
+extern const uint8_t speechStart[] asm("_binary_src_speech_pcm_start");
+extern const uint8_t speechEnd[] asm("_binary_src_speech_pcm_end");
 
 static Settings S = DEFAULTS;
 
@@ -31,7 +33,7 @@ static UiState ui;
 static bool restartSession = false;              // the radio settings changed: leave vsRun and set up again
 static bool menuOpen = false, showLast = false, radioOk = false;
 static uint32_t menuAt = 0, lastShownAt = 0, drawAt = 0;
-static bool lastMenuHold = false, testWanted = false, setupWanted = false;
+static bool lastMenuHold = false, testWanted = false, setupWanted = false, sayWanted = false;
 static int lastMode = 0;
 static char lastFrom[12] = ""; static int lastRssi = 0, lastGot = 0, lastTotal = 0; static uint32_t lastAt = 0;
 static int battery = -1; static uint32_t batteryAt = 0;
@@ -60,8 +62,9 @@ static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
   if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, last restart reason %d, phones joined %d\n", millis() / 1000, (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
+  if (!strcmp(line, "say")) { sayWanted = true; return; }
   if (!strcmp(line, "setup")) { setupWanted = restartSession = true; return; }
-  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
+  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | say | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36"); return; }
   const int sf = S.sf, rate = S.rate; vl::fixVoiceParams(S.sf, S.rate);
   if (sf != S.sf || rate != S.rate) Serial.printf("sf %d cannot keep up with that speech rate: now sf %d, rate %s\n", sf, S.sf, rateName(S.rate));
   applyAll(); if (strcmp(line, "volume") && strcmp(line, "gain") && strcmp(line, "mic")) restartSession = true;
@@ -87,6 +90,7 @@ static void changeRow() {
     vsDbm = S.power; radio.setOutputPower(S.power);
   } else if (ui.menuRow == 3) { testWanted = true; menuOpen = false; }
   else if (ui.menuRow == 4) { setupWanted = restartSession = true; menuOpen = false; }
+  else if (ui.menuRow == 5) { sayWanted = true; menuOpen = false; }
   else { menuOpen = false; }
   save();
 }
@@ -170,6 +174,12 @@ static void service() {
     lastMode = vsUi.mode; drawAt = 0;
   }
   if (testWanted && vsUi.mode == 0 && !vsReceiving && !btn.down) { testWanted = false; micTest(); radio.startReceive(); }
+  if (sayWanted && vsUi.mode == 0 && !vsReceiving && !btn.down) {
+    sayWanted = false; static int none = 0;
+    ui.screen = SC_TEST; ui.note = "playing"; ui.speaker = true; uiDraw(oled.getU8g2(), ui); oled.sendBuffer(); ui.speaker = false;
+    const bool ok = spkPlaySamples(none, (const int16_t *)speechStart, (size_t)(speechEnd - speechStart) / 2);
+    Serial.printf("speaker test: %s\n", ok ? "played" : "FAILED"); drawAt = 0; radio.startReceive();
+  }
   draw();
 }
 
