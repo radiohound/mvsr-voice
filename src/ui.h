@@ -19,7 +19,7 @@ struct UiState {
   char apName[16] = "", apPass[12] = ""; int qrSize = 0; unsigned long long qr[UI_QR_MAX] = {0};
   bool speaker = false;                          // the test screen: speaker test, not mic test
   bool parrot = false, echoing = false; int echoed = 0, echoGot = 0, echoSent = 0, echoMine = 0, echoTheirs = 0;      // echoTheirs 0 = not told
-  bool unlicensed = false;
+  bool unlicensed = false, hintExit = false;     // hintExit: the setup screen's bottom line shows the other hint
   const char *note = nullptr;                    // a short remark over the bottom line
 };
 
@@ -53,7 +53,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
       uiText(g, u8g2_font_helvR08_tf, 65, 23, u.apName);
       uiText(g, u8g2_font_helvR08_tf, 66, 36, "password");
       uiText(g, u8g2_font_helvB08_tr, 66, 49, u.apPass);
-      uiText(g, u8g2_font_helvR08_tf, 66, 63, u.note ? u.note : "hold: exit");
+      uiText(g, u8g2_font_helvR08_tf, 66, 63, u.note ? u.note : u.hintExit ? "hold: exit" : "tap: hear it");
       break;
     case SC_JOINED:
       uiCenter(g, u8g2_font_helvB10_tr, 14, "Phone joined");

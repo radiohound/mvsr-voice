@@ -47,7 +47,8 @@ If the board does not appear on USB, hold **BOOT**, press and release **RESET**,
 
 With no call sign set, setup opens by itself. Later: double tap, **Phone setup**.
 
-1. Scan the code on the screen (or join the Wi-Fi network shown, with the password shown).
+1. Scan the code on the screen (or join the Wi-Fi network shown, with the password shown). **Tap** BOOT to hear the password spelled out
+   ("Kilo, Seven, Mike, ..."); it is all lower case.
 2. If the page does not open, go to `http://192.168.4.1`.
 3. Enter your call sign, **Save**, then hold BOOT to leave.
 
@@ -110,5 +111,5 @@ on 433 MHz in amateur mode with matching settings. That has **not been tried**.
   unchanged and pinned in `platformio.ini`, so you can rebuild with your own version.
 * [RadioLib](https://github.com/jgromes/RadioLib) (MIT), [U8g2](https://github.com/olikraus/u8g2) (BSD 2-clause, with its fonts' own notices),
   Arduino-ESP32 (LGPL 2.1).
-* `src/speech.pcm`, the speaker test, is speech made with PicoTTS (Apache 2.0).
+* `src/speech.pcm` (the speaker test) and `src/spelling.pcm` (the spelled password) are speech made with PicoTTS (Apache 2.0).
 * Pin numbers from LilyGO's [T3-S3-MVSRBoard](https://github.com/Xinyuan-LilyGO/T3-S3-MVSRBoard) repository.
