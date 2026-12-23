@@ -96,6 +96,7 @@ static volatile int vsRepaired = 0;      // packets filled in from the backup co
 static bool vsDump = true;                                              // serial 'k': after each heard transmission print the speech bytes of every packet, to make a recording on a computer
 static bool vsConceal = false; static int vsDropEvery = 0;               // vsDropEvery: test only (serial 'd'): ignore every Nth voice packet when receiving, to hear a lossy link
 static bool vsMonitor = false;                                              // monitoring: any station's calls are heard and played, nothing is ever sent
+static bool vsOpen = false;                                                 // walkie-talkie (with vsMonitor): everyone is heard, push-to-talk transmits, no hello and no report
 struct VsHeard { char from[12]; char to[12]; uint32_t at; bool toMe; };
 static VsHeard vsHeardList[6]; static int vsHeardN = 0;                    // the last stations heard while monitoring, newest first
 static void vsHeardAdd(const char *from, const char *to, bool toMe) {
@@ -398,7 +399,8 @@ static void vsTransmit() {
   CODEC2 *c700 = (vsBackup && !vl::isEC(mode)) ? codec2_create(CODEC2_MODE_700C) : nullptr; const bool bk = c700 != nullptr;     // the backup copy (700C encoder) if it is on and could be made
   uint8_t cfg[20]; int n = vl::putHeader(cfg, vl::K_CFG, mode, 0); cfg[n++] = (uint8_t)vsSf; cfg[n++] = (uint8_t)((bk ? vl::CFG_BACKUP : 0) | vl::CFG_SLOW); cfg[n++] = (uint8_t)mode;
   const int cl = min<int>(strlen(vsMe), 9); memcpy(cfg + n, vsMe, cl); n += cl;
-  if (!vs.sendBlocking(cfg, n)) { vsNote("Not sent"); if (c700) codec2_destroy(c700); vsR->startReceive(); return; }
+  if (!vs.sendBlocking(cfg, n) || (vsOpen && !vs.sendBlocking(cfg, n))) {   // open channel: the announcement twice, one lost packet would lose the whole transmission
+    vsNote("Not sent"); if (c700) codec2_destroy(c700); vsR->startReceive(); return; }
   if (!vs.micStart()) { Serial.println("voice: microphone failed to start"); vsNote("Microphone failed"); if (c700) codec2_destroy(c700); vsR->startReceive(); return; }
   vsFlag = false;
   CODEC2 *c = codec2_create(mode == vl::MODE_3200 ? CODEC2_MODE_3200 : mode == vl::MODE_1600 ? CODEC2_MODE_1600 : mode == vl::MODE_1200 ? CODEC2_MODE_1200 : CODEC2_MODE_2400);
@@ -470,7 +472,7 @@ static void vsTransmit() {
   Serial.printf("voice: timing (cpu %d MHz): work per 16 ms microphone block, worst %lu us, over 16 ms %d times; one speech encode worst %lu us, one 700C encode worst %lu us; preparing a packet worst %lu us; packets more than 40 ms late %d (worst %ld ms); microphone blocks %d in %lu ms of microphone time (%lu ms of sound read; a shortfall would be sound lost)\n",
                 (int)getCpuFrequencyMhz(), (unsigned long)wMax, over, (unsigned long)e3Max, (unsigned long)e7Max, (unsigned long)fMax, late, lateMax, blocks, (unsigned long)loopMs, (unsigned long)blocks * 16);
   vsMode_(0); vsFlag = false; vsR->startReceive();
-  if (!vs.sessionOn() || vs.endRequested()) return;
+  if (vsOpen || !vs.sessionOn() || vs.endRequested()) return;
   bool got = false; const uint32_t until = millis() + 3500;                   // the other side's report
   while (!got && (int32_t)(millis() - until) < 0 && vs.sessionOn() && !vs.endRequested()) {
     vs.service();
@@ -506,7 +508,7 @@ static void vsRun(SX1262 *radio, const VsHw &hw, const char *me, const char *pee
       int ready = 0; for (int i = 0; i <= vsMax && i < 3; i++) if (vsSlots[i].got) ready++;
       if (ready >= 3 || vsEnd || (millis() - vsFirstPkt > 800 && ready >= 1)) vsReceiveSession();
       else if (millis() - vsLastPkt > 3000) { vsReceiving = false; vsMode_(0); vsR->startReceive(); }
-    } else if (!vsMonitor && vs.pttHeld()) vsTransmit();
+    } else if ((!vsMonitor || vsOpen) && vs.pttHeld()) vsTransmit();
     delay(1);
   }
   vsR->standby();

@@ -1,0 +1,97 @@
+// The 128x64 screens, drawn with U8g2's C functions so that tools/preview.cpp draws exactly the same pixels on a computer.
+#pragma once
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+enum UiScreen { SC_IDLE, SC_TALK, SC_RX, SC_LAST, SC_MENU, SC_NOCALL, SC_TEST };
+struct UiState {
+  UiScreen screen = SC_IDLE;
+  char me[12] = "";
+  double freq = 915.0; int sf = 7; const char *speech = "3200";
+  int battery = -1;                              // percent, -1 = unknown
+  int talkSec = 0;
+  int bars[40] = {0}; int nbars = 0;             // 0..100
+  char peer[12] = ""; int rssi = 0; float snr = 0;
+  char lastFrom[12] = ""; int lastAge = 0, lastRssi = 0, lastGot = 0, lastTotal = 0;
+  int menuRow = 0, volume = 7, power = 22;
+  const char *note = nullptr;                    // a short remark over the bottom line
+};
+
+static const int MENU_ROWS = 5;                  // Volume, Speech, Power, Mic test, Exit
+
+static void uiText(u8g2_t *g, const uint8_t *font, int x, int y, const char *s) { u8g2_SetFont(g, font); u8g2_DrawStr(g, x, y, s); }
+static void uiCenter(u8g2_t *g, const uint8_t *font, int y, const char *s) { u8g2_SetFont(g, font); u8g2_DrawStr(g, (128 - (int)u8g2_GetStrWidth(g, s)) / 2, y, s); }
+static void uiHead(u8g2_t *g, const UiState &u, const char *tag) {
+  u8g2_SetFont(g, u8g2_font_helvB08_tr);
+  const int w = u8g2_GetStrWidth(g, tag) + 7;
+  u8g2_DrawRBox(g, 0, 0, w, 11, 2);
+  u8g2_SetDrawColor(g, 0); u8g2_DrawStr(g, 4, 9, tag); u8g2_SetDrawColor(g, 1);
+  u8g2_DrawStr(g, w + 4, 9, u.me);
+  if (u.battery >= 0) { u8g2_DrawFrame(g, 109, 2, 16, 8); u8g2_DrawBox(g, 125, 4, 2, 4); u8g2_DrawBox(g, 111, 4, (u.battery * 12 + 50) / 100, 4); }
+}
+static void uiBars(u8g2_t *g, const UiState &u) {
+  for (int i = 0; i < u.nbars && i < 40; i++) { const int h = 1 + u.bars[i] * 11 / 100; u8g2_DrawBox(g, 4 + i * 3, 64 - h, 2, h); }
+}
+
+static void uiDraw(u8g2_t *g, const UiState &u) {
+  char s[40];
+  u8g2_ClearBuffer(g); u8g2_SetDrawColor(g, 1); u8g2_SetFontMode(g, 1);
+  switch (u.screen) {
+    case SC_TEST:
+      uiCenter(g, u8g2_font_helvB10_tr, 14, "MIC TEST");
+      uiCenter(g, u8g2_font_helvB14_tr, 40, u.note ? u.note : "");
+      uiCenter(g, u8g2_font_helvR08_tf, 61, "nothing is transmitted");
+      break;
+    case SC_IDLE:
+      uiHead(g, u, "STBY");
+      snprintf(s, sizeof s, "%.3f", u.freq); uiCenter(g, u8g2_font_logisoso22_tn, 39, s);
+      snprintf(s, sizeof s, "SF%d  \xb7  %s", u.sf, u.speech); uiCenter(g, u8g2_font_helvR08_tf, 51, s);
+      uiCenter(g, u8g2_font_helvR08_tf, 63, u.note ? u.note : "hold BOOT to talk");
+      break;
+    case SC_TALK:
+      uiHead(g, u, "TX");
+      uiCenter(g, u8g2_font_helvB18_tr, 34, "TALK");
+      snprintf(s, sizeof s, "0:%02d / 0:30", u.talkSec); uiCenter(g, u8g2_font_helvR08_tf, 47, s);
+      uiBars(g, u);
+      break;
+    case SC_RX:
+      uiHead(g, u, "RX");
+      uiCenter(g, u8g2_font_helvB18_tr, 34, u.peer[0] ? u.peer : "...");
+      snprintf(s, sizeof s, "%d dBm   SNR %.0f", u.rssi, u.snr); uiCenter(g, u8g2_font_helvR08_tf, 47, s);
+      uiBars(g, u);
+      break;
+    case SC_LAST:
+      uiHead(g, u, "STBY");
+      if (!u.lastFrom[0]) uiCenter(g, u8g2_font_helvR08_tf, 36, "nothing heard yet");
+      else {
+        uiCenter(g, u8g2_font_helvB14_tr, 28, u.lastFrom);
+        if (u.lastAge < 100) snprintf(s, sizeof s, "%d s ago", u.lastAge); else snprintf(s, sizeof s, "%d min ago", u.lastAge / 60);
+        uiCenter(g, u8g2_font_helvR08_tf, 40, s);
+        snprintf(s, sizeof s, "%d dBm  \xb7  %d of %d", u.lastRssi, u.lastGot, u.lastTotal); uiCenter(g, u8g2_font_helvR08_tf, 51, s);
+      }
+      snprintf(s, sizeof s, "%.3f  \xb7  SF%d", u.freq, u.sf); uiCenter(g, u8g2_font_helvR08_tf, 63, s);
+      break;
+    case SC_MENU: {
+      uiText(g, u8g2_font_helvB08_tr, 2, 9, "SETTINGS"); u8g2_DrawHLine(g, 0, 12, 128);
+      const char *k[MENU_ROWS] = {"Volume", "Speech", "Power", "Mic test", "Exit"};
+      for (int i = 0; i < MENU_ROWS; i++) {
+        const int y = 14 + i * 10;
+        if (i == u.menuRow) u8g2_DrawRBox(g, 0, y, 128, 10, 2);
+        u8g2_SetDrawColor(g, i == u.menuRow ? 0 : 1);
+        uiText(g, u8g2_font_helvR08_tf, 4, y + 9, k[i]);
+        s[0] = 0;
+        if (i == 0) snprintf(s, sizeof s, "%d", u.volume); else if (i == 1) snprintf(s, sizeof s, "%s", u.speech); else if (i == 2) snprintf(s, sizeof s, "%d dBm", u.power);
+        u8g2_DrawStr(g, 124 - u8g2_GetStrWidth(g, s), y + 9, s);
+        u8g2_SetDrawColor(g, 1);
+      }
+      break;
+    }
+    case SC_NOCALL:
+      uiCenter(g, u8g2_font_helvB10_tr, 14, "NO CALL SIGN");
+      uiCenter(g, u8g2_font_helvR08_tf, 32, "Set it over USB:");
+      uiCenter(g, u8g2_font_helvB08_tr, 45, "call N0CALL-1");
+      uiCenter(g, u8g2_font_helvR08_tf, 61, "before you can transmit");
+      break;
+  }
+}
