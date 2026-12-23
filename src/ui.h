@@ -47,7 +47,7 @@ static void uiDraw(u8g2_t *g, const UiState &u) {
         u8g2_SetDrawColor(g, 1);
       }
       uiText(g, u8g2_font_helvR08_tf, 66, 10, "Scan or join");
-      uiText(g, u8g2_font_helvB08_tr, 66, 23, u.apName);
+      uiText(g, u8g2_font_helvR08_tf, 65, 23, u.apName);
       uiText(g, u8g2_font_helvR08_tf, 66, 36, "password");
       uiText(g, u8g2_font_helvB08_tr, 66, 49, u.apPass);
       uiText(g, u8g2_font_helvR08_tf, 66, 63, u.note ? u.note : "hold: exit");

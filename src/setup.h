@@ -28,13 +28,13 @@ static void setupRoutes() {
 // Returns when the button is held, or 10 minutes after the last page. The radio is off the air meanwhile: nothing is transmitted.
 static void runSetup() {
   static bool routed = false;
-  uint8_t mac[6]; WiFi.macAddress(mac);
+  uint8_t mac[6];
   static const char alpha[] = "abcdefghjkmnpqrstuvwxyz23456789";             // no look-alike characters
   for (int i = 0; i < 8; i++) ui.apPass[i] = alpha[esp_random() % (sizeof alpha - 1)];
   ui.apPass[8] = 0;
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
-  WiFi.macAddress(mac); snprintf(ui.apName, sizeof ui.apName, "Walkie-%02X%02X", mac[4], mac[5]);
+  WiFi.softAPmacAddress(mac); snprintf(ui.apName, sizeof ui.apName, "Walkie-%02X%02X", mac[4], mac[5]);
   const bool up = WiFi.softAP(ui.apName, ui.apPass);
   WiFi.setSleep(false);                          // Wi-Fi power saving makes phones drop or stall
   char join[64]; snprintf(join, sizeof join, "WIFI:T:WPA;S:%s;P:%s;;", ui.apName, ui.apPass);
