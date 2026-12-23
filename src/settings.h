@@ -7,8 +7,8 @@
 #include <string>
 #include "pager/voicelink.h"
 
-struct Settings { char call[12]; double freq; int sf, rate, power, volume, mic, gain, parrot, unlicensed; };
-static const Settings DEFAULTS = {"", 915.0, 7, 3200, 22, 7, 11, 18, 0, 0};
+struct Settings { char call[12]; double freq; int sf, rate, power, volume, mic, gain, parrot, unlicensed, beep, blank; };
+static const Settings DEFAULTS = {"", 915.0, 7, 3200, 22, 7, 11, 18, 0, 0, 1, 1};
 // Unlicensed (US, 47 CFR 15.247 digital modulation): 500 kHz wide, always SF9, inside 902-928 MHz with the signal's width to spare.
 static const int UNLICENSED_SF = 9;
 static float bwOf(const Settings &s) { return s.unlicensed ? 500.0f : 125.0f; }
@@ -59,9 +59,11 @@ static bool settingSet(Settings &s, const char *key, const char *val) {
   if (!strcmp(key, "gain") && v >= 0 && v <= 36) { s.gain = v; return true; }
   if (!strcmp(key, "parrot") && (v == 0 || v == 1)) { s.parrot = v; return true; }
   if (!strcmp(key, "unlicensed") && (v == 0 || v == 1)) { s.unlicensed = v; return true; }
+  if (!strcmp(key, "beep") && (v == 0 || v == 1)) { s.beep = v; return true; }
+  if (!strcmp(key, "blank") && (v == 0 || v == 1)) { s.blank = v; return true; }
   return false;
 }
-static const char *SETTING_KEYS[] = {"call", "freq", "sf", "rate", "power", "volume", "mic", "gain", "parrot", "unlicensed"};
+static const char *SETTING_KEYS[] = {"call", "freq", "sf", "rate", "power", "volume", "mic", "gain", "parrot", "unlicensed", "beep", "blank"};
 
 // The whole form: all or nothing. get(key, value) gives a field. msg says what was wrong, or what was saved and changed to fit.
 template <class Get> static bool settingsForm(Settings &s, Get get, std::string &msg) {
@@ -114,6 +116,9 @@ static std::string setupPage(const Settings &s, const std::string &msg, bool ok)
   h += "<label>MVSR board version</label>" + optionList("mic", MV, MVN, 2, s.mic);
   static const int PR[] = {0, 1}; static const char *const PRN[] = {"Off", "On: echo my own call sign"};
   h += "<label>Parrot (leave one at home for range tests)</label>" + optionList("parrot", PR, PRN, 2, s.parrot);
+  static const char *const BPN[] = {"Off", "On"}; static const char *const BLN[] = {"Stays on", "Off after a minute"};
+  h += "<label>Tone when the other station finishes</label>" + optionList("beep", PR, BPN, 2, s.beep);
+  h += "<label>Screen</label>" + optionList("blank", PR, BLN, 2, s.blank);
   h += "<button>Save</button></form><small>Amateur mode needs a licence. Unlicensed mode meets the US bandwidth rule; equipment approval rules still apply.</small></body></html>";
   return h;
 }

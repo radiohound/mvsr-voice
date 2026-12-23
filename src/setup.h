@@ -65,7 +65,7 @@ static void runSetup() {
   if (!routed) { setupRoutes(); routed = true; }
   web.begin(); dns.start(53, "*", WiFi.softAPIP());
   Serial.printf("phone setup: %s, network %s, page http://192.168.4.1, join code %d modules\n", up ? "open" : "Wi-Fi FAILED", ui.apName, ui.qrSize);
-  setupActiveAt = millis();
+  setupActiveAt = millis(); wake();
   uint32_t drawn = 0;
   btn = Button(); if (digitalRead(PIN_BUTTON) == LOW) { btn.raw = btn.down = btn.holding = true; }       // the hold that opened setup does not close it
   while (millis() - setupActiveAt < 600000UL) {

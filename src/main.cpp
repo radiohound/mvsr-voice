@@ -49,11 +49,11 @@ static void load() {
   prefs.begin("voice", false);
   prefs.getString("call", S.call, sizeof S.call);
   S.freq = prefs.getDouble("freq", S.freq); S.sf = prefs.getInt("sf", S.sf); S.rate = prefs.getInt("rate", S.rate);
-  S.power = prefs.getInt("power", S.power); S.volume = prefs.getInt("volume", S.volume); S.mic = prefs.getInt("mic", S.mic); S.gain = prefs.getInt("gain", S.gain); S.parrot = prefs.getInt("parrot", S.parrot); S.unlicensed = prefs.getInt("unlicensed", S.unlicensed);
+  S.power = prefs.getInt("power", S.power); S.volume = prefs.getInt("volume", S.volume); S.mic = prefs.getInt("mic", S.mic); S.gain = prefs.getInt("gain", S.gain); S.parrot = prefs.getInt("parrot", S.parrot); S.unlicensed = prefs.getInt("unlicensed", S.unlicensed); S.beep = prefs.getInt("beep", S.beep); S.blank = prefs.getInt("blank", S.blank);
 }
 static void save() {
   prefs.putString("call", S.call); prefs.putDouble("freq", S.freq); prefs.putInt("sf", S.sf); prefs.putInt("rate", S.rate);
-  prefs.putInt("power", S.power); prefs.putInt("volume", S.volume); prefs.putInt("mic", S.mic); prefs.putInt("gain", S.gain); prefs.putInt("parrot", S.parrot); prefs.putInt("unlicensed", S.unlicensed);
+  prefs.putInt("power", S.power); prefs.putInt("volume", S.volume); prefs.putInt("mic", S.mic); prefs.putInt("gain", S.gain); prefs.putInt("parrot", S.parrot); prefs.putInt("unlicensed", S.unlicensed); prefs.putInt("beep", S.beep); prefs.putInt("blank", S.blank);
 }
 
 // ---- serial settings
@@ -69,12 +69,12 @@ static void command(char *line) {
   if (!strcmp(line, "loop")) { loopWanted = true; return; }
   if (!strcmp(line, "setup")) { setupWanted = restartSession = true; return; }
   const Settings before = S;
-  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | say | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36 | parrot 0|1 | unlicensed 0|1"); return; }
+  if (!settingSet(S, line, arg)) { Serial.println("commands: show | setup | test | say | call K1ABC-1 | freq 915.000 | sf 5-8 | rate 1600|2400|2400ec|3200 | power 2-22 | volume 1-10 | mic 10|11 | gain 0-36 | parrot 0|1 | unlicensed 0|1 | beep 0|1 | blank 0|1"); return; }
   if (*settingsClash(S)) { Serial.println(settingsClash(S)); S = before; return; }
   vl::airBw = bwOf(S);
   const int sf = S.sf, rate = S.rate; vl::fixVoiceParams(S.sf, S.rate);
   if (sf != S.sf || rate != S.rate) Serial.printf("sf %d cannot keep up with that speech rate: now sf %d, rate %s\n", sf, S.sf, rateName(S.rate));
-  applyAll(); if (strcmp(line, "volume") && strcmp(line, "gain") && strcmp(line, "mic") && strcmp(line, "parrot")) restartSession = true;
+  applyAll(); if (strcmp(line, "volume") && strcmp(line, "gain") && strcmp(line, "mic") && strcmp(line, "parrot") && strcmp(line, "beep") && strcmp(line, "blank")) restartSession = true;
   save(); show();
 }
 static void serialPoll() {
@@ -87,6 +87,9 @@ static void serialPoll() {
 }
 
 // ---- button and settings menu
+static const uint32_t BLANK_MS = 60000, ARRIVAL_BUZZ_MS = 150;
+static uint32_t activeAt = 0, buzzOffAt = 0;     // last time something happened (the screen's timer); when the arrival buzz ends
+static bool screenOff = false, wakePress = false;     // wakePress: this press only woke the screen (a hold still talks)
 // The motor: once for a tap or a hold, twice for a double tap. Over before the microphone starts (the announcement goes out first).
 static void buzz(int times) {
   for (int i = 0; i < times; i++) { if (i) delay(70); digitalWrite(PIN_VIBRATE, HIGH); delay(35); digitalWrite(PIN_VIBRATE, LOW); }
@@ -108,8 +111,11 @@ static void changeRow() {
 }
 static void buttonPoll() {
   const uint32_t now = millis();
-  const Button::Event e = btn.poll(digitalRead(PIN_BUTTON) == LOW, now);
+  const bool pressed = digitalRead(PIN_BUTTON) == LOW;
+  if (pressed) { if (screenOff) { wakePress = true; screenOff = false; oled.setPowerSave(0); drawAt = 0; } activeAt = now; }
+  const Button::Event e = btn.poll(pressed, now);
   if (e != Button::NONE) buzz(e == Button::DOUBLE_TAP ? 2 : 1);
+  if (wakePress && e != Button::NONE) { wakePress = false; if (e != Button::HOLD_START) return; }
   if (menuOpen) {
     if (e == Button::TAP) { ui.menuRow = (ui.menuRow + 1) % MENU_ROWS; menuAt = now; }
     else if (e == Button::DOUBLE_TAP) { ui.menuRow = (ui.menuRow + 2) % MENU_ROWS; menuAt = now; }       // two quick taps are two steps
@@ -129,6 +135,10 @@ static void draw() {
   const uint32_t now = millis();
   if (now - drawAt < 200) return;
   drawAt = now;
+  if (vsUi.mode != 0 || menuOpen || !txReady(S) || !S.blank) activeAt = now;
+  const bool off = now - activeAt >= BLANK_MS;
+  if (off != screenOff) { screenOff = off; oled.setPowerSave(off); }
+  if (off) return;
   if (!batteryAt || now - batteryAt > 10000) {
     batteryAt = now; const int mv = analogReadMilliVolts(PIN_BATTERY) * 2;
     battery = mv < 2500 ? -1 : constrain((mv - 3300) * 100 / 850, 0, 100);
@@ -149,7 +159,14 @@ static void draw() {
   oled.sendBuffer();
 }
 // Records 3 s, puts it through Codec2 at the chosen rate as a transmission would, and plays it back. The radio is not used.
-static void testScreen(const char *what) { ui.screen = SC_TEST; ui.note = what; uiDraw(oled.getU8g2(), ui); oled.sendBuffer(); }
+// Two soft rising notes: the other station has finished, the channel is yours. Made here, so it costs no airtime.
+static void endTone() {
+  static std::vector<int16_t> s; static int none = 0;
+  if (s.empty()) { makeTone({880, 110}, 7000, s); makeTone({1319, 160}, 7000, s); }
+  spkPlaySamples(none, s.data(), s.size());
+}
+static void wake() { activeAt = millis(); if (screenOff) { screenOff = false; oled.setPowerSave(0); } }
+static void testScreen(const char *what) { wake(); ui.screen = SC_TEST; ui.note = what; uiDraw(oled.getU8g2(), ui); oled.sendBuffer(); }
 static void micTest() {
   const int N = 24000;                           // 3 s at 8 kHz
   int16_t *in = (int16_t *)ps_calloc(N + 512, 2), *out = (int16_t *)ps_calloc(2 * N + 2048, 2);
@@ -228,7 +245,11 @@ static void loopTest() {
 static void service() {
   feedLoopWDT();
   serialPoll(); buttonPoll();
+  if (buzzOffAt && (int32_t)(millis() - buzzOffAt) >= 0) { buzzOffAt = 0; digitalWrite(PIN_VIBRATE, LOW); }
   if (vsUi.mode != lastMode) {
+    activeAt = millis();
+    const bool ended = lastMode == 2 && vsUi.rxGot > 0;
+    if (vsUi.mode == 2 && !vsParrot) { digitalWrite(PIN_VIBRATE, HIGH); buzzOffAt = millis() + ARRIVAL_BUZZ_MS; }      // not waited for: packets are arriving
     if (lastMode == 2 && vsUi.rxGot > 0) {       // a transmission just ended: keep it for the "last heard" screen
       strncpy(lastFrom, vsUi.peerCallOk ? vsUi.peerCall : "unknown", sizeof lastFrom - 1);
       lastRssi = (int)lroundf(vsUi.rssi); lastGot = vsUi.rxGot; lastTotal = vsUi.rxTotal; lastAt = millis(); showLast = !vsParrot; lastShownAt = millis();
@@ -238,11 +259,12 @@ static void service() {
       }
     }
     lastMode = vsUi.mode; drawAt = 0;
+    if (ended && S.beep && !vsParrot) { draw(); endTone(); }
   }
   if (testWanted && vsUi.mode == 0 && !vsReceiving && !btn.down) { testWanted = false; micTest(); radio.startReceive(); }
   if (sayWanted && vsUi.mode == 0 && !vsReceiving && !btn.down) {
     sayWanted = false; static int none = 0;
-    ui.screen = SC_TEST; ui.note = "playing"; ui.speaker = true; uiDraw(oled.getU8g2(), ui); oled.sendBuffer(); ui.speaker = false;
+    wake(); ui.screen = SC_TEST; ui.note = "playing"; ui.speaker = true; uiDraw(oled.getU8g2(), ui); oled.sendBuffer(); ui.speaker = false;
     const bool ok = spkPlaySamples(none, (const int16_t *)speechStart, (size_t)(speechEnd - speechStart) / 2);
     Serial.printf("speaker test: %s\n", ok ? "played" : "FAILED"); drawAt = 0; radio.startReceive();
   }

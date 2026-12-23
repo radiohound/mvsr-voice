@@ -70,7 +70,9 @@ The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, 
 
 ## The one button
 
-The unit buzzes once for a tap or a hold, and twice for a double tap.
+The unit buzzes once for a tap or a hold, twice for a double tap, and longer when a transmission starts arriving. Two rising notes mean the
+other station has finished. The screen goes dark after a minute; a press wakes it (that tap does nothing else; a hold talks straight away).
+The tone and the screen timer can be switched off on the phone page.
 
 | BOOT | |
 |---|---|
