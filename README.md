@@ -97,14 +97,14 @@ Nothing is transmitted while setup is open. It closes after 10 minutes.
 | MVSR board version | V1.1 | |
 | Parrot | off | |
 | Tone when the other station finishes | on | phone page |
-| Screen off after a minute | on | phone page |
+| Screen off after 20 seconds | on | phone page |
 
 The same can be typed on the USB serial port (115200): `show`, `call N0CALL-1`, `freq 915.000`, `sf 7`, `rate 2400ec`, `power 10`, `parrot 1`, `unlicensed 1`, ...
 
 ## The one button
 
 The unit buzzes once for a tap or a hold, twice for a double tap, and longer when a transmission starts arriving. Two rising notes mean the
-other station has finished. The screen goes dark after a minute; a press wakes it (that tap does nothing else; a hold talks straight away).
+other station has finished. The screen goes dark after 20 seconds; a press wakes it (that tap does nothing else; a hold talks straight away).
 The tone and the screen timer can be switched off on the phone page.
 
 With the screen off the processor sleeps between events, to save battery, and the radio listens in short bursts. Every transmission starts with an

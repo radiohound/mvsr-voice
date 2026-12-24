@@ -97,7 +97,7 @@ static void cpuFast() { busyAt = millis(); if (getCpuFrequencyMhz() != CPU_FAST)
 static void cpuIdle() { if (millis() - busyAt >= CPU_HOLD_MS && getCpuFrequencyMhz() != CPU_IDLE) setCpuFrequencyMhz(CPU_IDLE); }
 
 // ---- button and settings menu
-static const uint32_t BLANK_MS = 60000, ARRIVAL_BUZZ_MS = 150;
+static const uint32_t BLANK_MS = 20000, ARRIVAL_BUZZ_MS = 150;
 static uint32_t activeAt = 0, buzzOffAt = 0;     // last time something happened (the screen's timer); when the arrival buzz ends
 static bool screenOff = false, wakePress = false;     // wakePress: this press only woke the screen (a hold still talks)
 // The motor: once for a tap or a hold, twice for a double tap. Over before the microphone starts (the announcement goes out first).

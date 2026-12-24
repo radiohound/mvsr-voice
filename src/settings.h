@@ -116,7 +116,7 @@ static std::string setupPage(const Settings &s, const std::string &msg, bool ok)
   h += "<label>MVSR board version</label>" + optionList("mic", MV, MVN, 2, s.mic);
   static const int PR[] = {0, 1}; static const char *const PRN[] = {"Off", "On: echo my own call sign"};
   h += "<label>Parrot (leave one at home for range tests)</label>" + optionList("parrot", PR, PRN, 2, s.parrot);
-  static const char *const BPN[] = {"Off", "On"}; static const char *const BLN[] = {"Stays on", "Off after a minute"};
+  static const char *const BPN[] = {"Off", "On"}; static const char *const BLN[] = {"Stays on", "Off after 20 seconds"};
   h += "<label>Tone when the other station finishes</label>" + optionList("beep", PR, BPN, 2, s.beep);
   h += "<label>Screen</label>" + optionList("blank", PR, BLN, 2, s.blank);
   h += "<button>Save</button></form><small>Amateur mode needs a licence. Unlicensed mode meets the US bandwidth rule; equipment approval rules still apply.</small></body></html>";
