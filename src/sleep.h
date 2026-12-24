@@ -1,13 +1,12 @@
 // Light sleep while nothing is happening and the screen is off, to save battery. The radio stays in continuous receive; its DIO1 line or the BOOT
 // button or a computer being plugged in wakes the processor. Never with a computer on the USB port: the port is off while asleep.
-// Experiment: the timer is set to 10 minutes, to show that the other wake-ups work without it.
+// There is no timer: with the screen off nothing has to happen until one of these three does.
 #pragma once
 #include <Arduino.h>
 #include <esp_sleep.h>
 #include <driver/gpio.h>
 #include "pins.h"
 
-static const uint64_t NAP_US = 600000000;
 static const int USB_DM = 19;                                        // the USB D- line: a computer's resistors pull it low. (Leave D+ alone: changing its pull upsets USB.)
 static const uint32_t AWAKE_AFTER_USB_MS = 3000;                      // long enough for the computer to find the port
 static uint32_t usbWokeAt = 0, usbWakes = 0; static bool usbWoke = false, usbNew = false;
@@ -38,7 +37,7 @@ static bool nap() {
   gpio_sleep_sel_dis(dm); gpio_input_enable(dm); gpio_pullup_en(dm); delayMicroseconds(20);
   const bool usbArmed = gpio_get_level(dm);
   if (usbArmed) gpio_wakeup_enable(dm, GPIO_INTR_LOW_LEVEL);
-  esp_sleep_enable_gpio_wakeup(); esp_sleep_enable_timer_wakeup(NAP_US);
+  esp_sleep_enable_gpio_wakeup();
   const uint32_t t0 = millis();
   esp_light_sleep_start();
   wokeAt = millis(); naps++; sleptMs += wokeAt - t0;

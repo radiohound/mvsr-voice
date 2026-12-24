@@ -108,8 +108,8 @@ other station has finished. The screen goes dark after a minute; a press wakes i
 The tone and the screen timer can be switched off on the phone page.
 
 With the screen off the processor sleeps between events, to save battery; the radio keeps listening. It does not sleep with a computer on the USB
-port. **If a computer does not find a unit that was already running, press BOOT first** (that wakes it for a minute). Turning the screen timer off
-also turns the sleep off.
+port, and plugging one in wakes it. A plain charger does not wake the screen. If a computer does not find the unit, press BOOT and plug it in
+again. Turning the screen timer off also turns the sleep off.
 
 | BOOT | |
 |---|---|
