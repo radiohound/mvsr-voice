@@ -315,16 +315,28 @@ static void applyParrot() { vsParrot = S.parrot && txReady(S); }
 static bool hwSpeak(bool (*next)(SpkSend &)) { static int none = 0; return spkPlayStream(none, next); }
 static bool hwSessionOn() { return !restartSession; }
 static bool hwEnd() { return false; }
-static bool hwSend(const uint8_t *d, int n) { return radio.transmit((uint8_t *)d, n) == RADIOLIB_ERR_NONE; }
-static bool hwSendStart(const uint8_t *d, int n) { return radio.startTransmit((uint8_t *)d, n) == RADIOLIB_ERR_NONE; }
+// Preambles (duty.h): the radio is left set to the long one, because a receiver must expect at least as long a preamble as the sender uses (set to
+// 8, it caught only about a quarter of the long ones). The announcement is sent long, so that it wakes a sleeping unit; everything else with 8.
+static int wakePre = 64;
+static bool hwSend(const uint8_t *d, int n) {
+  vl::Kind kind; int mode; uint16_t seq;
+  const bool cfg = vl::getHeader((uint8_t *)d, n, kind, mode, seq) && kind == vl::K_CFG;
+  radio.setPreambleLength(cfg ? wakePre : DUTY_NORMAL_PREAMBLE);
+  const bool ok = radio.transmit((uint8_t *)d, n) == RADIOLIB_ERR_NONE;
+  radio.setPreambleLength(wakePre);
+  return ok;
+}
+// Only used for the speech packets; every transmission ends with a blocking send, which puts the long setting back.
+static bool hwSendStart(const uint8_t *d, int n) { radio.setPreambleLength(DUTY_NORMAL_PREAMBLE); return radio.startTransmit((uint8_t *)d, n) == RADIOLIB_ERR_NONE; }
 static void hwHeard() {}
 static bool hwPeerHeard() { return true; }
 static void hwBye(const char *) {}
 static const VsHw HW = {micOn, micOff, micRead, hwSpeak, talkHeld, service, hwSessionOn, hwEnd, hwSend, hwSendStart, hwHeard, hwPeerHeard, hwBye, nullptr};
 
 static bool radioStart() {
-  if (radio.begin(S.freq, bwOf(S), sfOf(S), 5, 0x12, S.power, 8, LORA_TCXO_VOLTS) != RADIOLIB_ERR_NONE) return false;
-  rxDuty = false; vsWakePre = wakePreamble(sfOf(S), bwOf(S));
+  wakePre = wakePreamble(sfOf(S), bwOf(S));
+  if (radio.begin(S.freq, bwOf(S), sfOf(S), 5, 0x12, S.power, wakePre, LORA_TCXO_VOLTS) != RADIOLIB_ERR_NONE) return false;
+  rxDuty = false;
   radio.setDio2AsRfSwitch(true); radio.setCurrentLimit(140.0);
   return true;
 }
