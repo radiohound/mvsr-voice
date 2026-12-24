@@ -15,6 +15,7 @@
 #include "button.h"
 #include "ui.h"
 #include "sleep.h"
+#include "duty.h"
 #include "pager/voicelink.h"
 #define VS_SPLIT_AUDIO 1                         // decoding and the speaker on the other core, so the screen never makes the radio miss a packet
 #include "pager/voicesession.h"
@@ -45,6 +46,8 @@ static void applyParrot();
 static void applyAll() { vl::airBw = bwOf(S); micType = S.mic; applyVolume(); applyGain(); applyParrot(); }       // frequency, SF, rate and power are taken when the session starts
 
 static bool showEcho = false; static uint32_t echoAt = 0;
+static bool rxDuty = false;                // it is in bursts now
+static uint32_t falseWakes = 0;
 
 static void load() {
   prefs.begin("voice", false);
@@ -64,7 +67,7 @@ static void show() {
 }
 static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
-  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, cpu %lu MHz, last restart reason %d, phones joined %d\nasleep %lu s in %lu naps, woken by the radio %lu, by the button %lu, by USB %lu\n", millis() / 1000, (unsigned long)getCpuFrequencyMhz(), (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0, (unsigned long)(sleptMs / 1000), (unsigned long)naps, (unsigned long)radioWakes, (unsigned long)buttonWakes, (unsigned long)usbWakes); return; }
+  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, cpu %lu MHz, last restart reason %d, phones joined %d\nasleep %lu s in %lu naps, woken by the radio %lu, by the button %lu, by USB %lu, false starts %lu\n", millis() / 1000, (unsigned long)getCpuFrequencyMhz(), (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0, (unsigned long)(sleptMs / 1000), (unsigned long)naps, (unsigned long)radioWakes, (unsigned long)buttonWakes, (unsigned long)usbWakes, (unsigned long)falseWakes); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
   if (!strcmp(line, "say")) { sayWanted = true; return; }
   if (!strcmp(line, "loop")) { loopWanted = true; return; }
@@ -249,9 +252,27 @@ static void loopTest() {
   micType = oldType; micRight = false; micGain = oldGain;
 }
 
+// The radio listens in short bursts only while the processor sleeps (duty.h).
+static void dutyStart() {
+  const RxDutyPlan p = dutyPlan(sfOf(S), bwOf(S));
+  if (p.usable) rxDuty = radio.startReceiveDutyCycle(p.wakeUs, p.sleepUs, RADIOLIB_IRQ_RX_DEFAULT_FLAGS,
+                                                     (1UL << RADIOLIB_IRQ_RX_DONE) | (1UL << RADIOLIB_IRQ_TIMEOUT) | (1UL << RADIOLIB_IRQ_HEADER_ERR)) == RADIOLIB_ERR_NONE;
+}
+static void dutyStop() { if (rxDuty) { rxDuty = false; radio.startReceive(); } }
+// One sleep with the radio in bursts. True when a packet is waiting. A false start (noise taken for a preamble) leaves the radio idle: it is
+// started again here, and nothing is read, as the buffer still holds the packet before.
+static bool dutyNap() {
+  dutyStart();
+  if (!nap()) return false;
+  if (!rxDuty || (radio.getIrqFlags() & RADIOLIB_SX126X_IRQ_RX_DONE)) return true;
+  falseWakes++; dutyStop();
+  return false;
+}
+
 // Called often from inside the voice session.
 static void service() {
   feedLoopWDT();
+  if (rxDuty && !vsFlag) dutyStop();       // awake again (a packet that woke us has been read by now): listen all the time
   serialPoll(); buttonPoll();
   if (buzzOffAt && (int32_t)(millis() - buzzOffAt) >= 0) { buzzOffAt = 0; digitalWrite(PIN_VIBRATE, LOW); }
   if (vsUi.mode != lastMode) {
@@ -282,7 +303,7 @@ static void service() {
   if (vsUi.mode == 0 && !vsReceiving && !btn.down) cpuIdle();
   // Asleep only with the screen off and nothing under way.
   if (screenOff && radioOk && !menuOpen && vsUi.mode == 0 && !vsReceiving && !vsFlag && !btn.down && digitalRead(PIN_BUTTON) == HIGH
-      && !buzzOffAt && !restartSession && !testWanted && !sayWanted && !loopWanted && getCpuFrequencyMhz() == CPU_IDLE && mayNap() && nap()) vsFlag = true;
+      && !buzzOffAt && !restartSession && !testWanted && !sayWanted && !loopWanted && getCpuFrequencyMhz() == CPU_IDLE && mayNap() && dutyNap()) vsFlag = true;
   if (usbNew) { usbNew = false; wake(); drawAt = 0; }            // plugged in: show that it is alive
 }
 
@@ -303,6 +324,7 @@ static const VsHw HW = {micOn, micOff, micRead, hwSpeak, talkHeld, service, hwSe
 
 static bool radioStart() {
   if (radio.begin(S.freq, bwOf(S), sfOf(S), 5, 0x12, S.power, 8, LORA_TCXO_VOLTS) != RADIOLIB_ERR_NONE) return false;
+  rxDuty = false; vsWakePre = wakePreamble(sfOf(S), bwOf(S));
   radio.setDio2AsRfSwitch(true); radio.setCurrentLimit(140.0);
   return true;
 }

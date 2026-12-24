@@ -18,6 +18,7 @@ jobs:
       - run: |
           c++ -std=c++17 -Isrc test/test_settings.cpp -o /tmp/t && /tmp/t
           c++ -std=c++17 test/test_button.cpp -o /tmp/b && /tmp/b
+          c++ -std=c++17 test/test_duty.cpp -o /tmp/d && /tmp/d
       - run: pip install platformio
       - run: pio run
       - run: python3 tools/make_site.py _site

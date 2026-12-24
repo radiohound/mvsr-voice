@@ -285,6 +285,9 @@ static bool vsParrot = false;
 static int vsEchoed = 0, vsSentPackets = 0, vsEndGot = 0; static float vsEndRssi = 0; static char vsEchoFrom[12] = "";
 static bool vsSameBase(const char *a, const char *b) { while (*a && *a != '-' && toupper((unsigned char)*a) == toupper((unsigned char)*b)) { a++; b++; } return (!*a || *a == '-') && (!*b || *b == '-'); }
 static void vsPause(uint32_t ms) { const uint32_t t = millis(); do { vs.service(); delay(5); } while (millis() - t < ms && vs.sessionOn()); }
+// The announcement carries a long preamble, so that a unit listening in short bursts (the walkie-talkie asleep) catches it.
+static int vsWakePre = 8;
+static bool vsSendCfg(const uint8_t *d, int n) { vsR->setPreambleLength(vsWakePre); const bool ok = vs.sendBlocking(d, n); vsR->setPreambleLength(8); return ok; }
 static void vsEcho(int n) {
   if (n > vl::MAX_PACKETS) n = vl::MAX_PACKETS;
   const int mode = vsRxMode, pms = vl::packetMs(mode), cl = min<int>(strlen(vsMe), 9);
@@ -292,7 +295,7 @@ static void vsEcho(int n) {
   vsMode_(3); vsPause(1000);
   uint8_t cfg[20]; int c = vl::putHeader(cfg, vl::K_CFG, mode, 0); cfg[c++] = (uint8_t)vsSf; cfg[c++] = (uint8_t)((vsRxBackup ? vl::CFG_BACKUP : 0) | vl::CFG_SLOW | VS_CFG_ECHO); cfg[c++] = (uint8_t)mode;
   memcpy(cfg + c, vsMe, cl); c += cl;
-  bool ok = vs.sendBlocking(cfg, c) && vs.sendBlocking(cfg, c);
+  bool ok = vsSendCfg(cfg, c) && vsSendCfg(cfg, c);
   uint8_t slow[vl::SLOW_BLOCK]; vl::slowBlock(slow, vsMe, vsEchoFrom, false, 0, 0, vsHaveRx, vsRxRssiLast, vsRxSnrLast);     // carries how we heard the talker
   const uint32_t t0 = millis(); int sent = 0;
   for (int i = 0; ok && i < n && vs.sessionOn(); i++) {
@@ -441,7 +444,7 @@ static void vsTransmit() {
   CODEC2 *c700 = (vsBackup && !vl::isEC(mode)) ? codec2_create(CODEC2_MODE_700C) : nullptr; const bool bk = c700 != nullptr;     // the backup copy (700C encoder) if it is on and could be made
   uint8_t cfg[20]; int n = vl::putHeader(cfg, vl::K_CFG, mode, 0); cfg[n++] = (uint8_t)vsSf; cfg[n++] = (uint8_t)((bk ? vl::CFG_BACKUP : 0) | vl::CFG_SLOW); cfg[n++] = (uint8_t)mode;
   const int cl = min<int>(strlen(vsMe), 9); memcpy(cfg + n, vsMe, cl); n += cl;
-  if (!vs.sendBlocking(cfg, n) || (vsOpen && !vs.sendBlocking(cfg, n))) {   // open channel: the announcement twice, one lost packet would lose the whole transmission
+  if (!vsSendCfg(cfg, n) || (vsOpen && !vsSendCfg(cfg, n))) {   // open channel: the announcement twice, one lost packet would lose the whole transmission
     vsNote("Not sent"); if (c700) codec2_destroy(c700); vsR->startReceive(); return; }
   if (!vs.micStart()) { Serial.println("voice: microphone failed to start"); vsNote("Microphone failed"); if (c700) codec2_destroy(c700); vsR->startReceive(); return; }
   vsFlag = false;

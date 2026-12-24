@@ -107,7 +107,8 @@ The unit buzzes once for a tap or a hold, twice for a double tap, and longer whe
 other station has finished. The screen goes dark after a minute; a press wakes it (that tap does nothing else; a hold talks straight away).
 The tone and the screen timer can be switched off on the phone page.
 
-With the screen off the processor sleeps between events, to save battery; the radio keeps listening. It does not sleep with a computer on the USB
+With the screen off the processor sleeps between events, to save battery, and the radio listens in short bursts. Every transmission starts with an
+announcement long enough to be caught that way, so **all units need the same firmware version**: one on an older version will not wake a sleeping one. It does not sleep with a computer on the USB
 port, and plugging one in wakes it. A plain charger does not wake the screen. **If a computer does not find the unit, press BOOT** (that wakes
 it and connects again). Turning the screen timer off also turns the sleep off.
 
