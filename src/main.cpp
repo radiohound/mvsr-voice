@@ -63,7 +63,7 @@ static void show() {
 }
 static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
-  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, last restart reason %d, phones joined %d\n", millis() / 1000, (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0); return; }
+  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, cpu %lu MHz, last restart reason %d, phones joined %d\n", millis() / 1000, (unsigned long)getCpuFrequencyMhz(), (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
   if (!strcmp(line, "say")) { sayWanted = true; return; }
   if (!strcmp(line, "loop")) { loopWanted = true; return; }
@@ -85,6 +85,12 @@ static void serialPoll() {
     else if (n < (int)sizeof line - 1) line[n++] = c;
   }
 }
+
+// ---- processor speed: 80 MHz while waiting, to save battery; 240 MHz for anything with speech or Wi-Fi. At 80 the SPI, I2C, I2S and USB clocks are unchanged.
+static const uint32_t CPU_FAST = 240, CPU_IDLE = 80, CPU_HOLD_MS = 2000;
+static uint32_t busyAt = 0;
+static void cpuFast() { busyAt = millis(); if (getCpuFrequencyMhz() != CPU_FAST) setCpuFrequencyMhz(CPU_FAST); }
+static void cpuIdle() { if (millis() - busyAt >= CPU_HOLD_MS && getCpuFrequencyMhz() != CPU_IDLE) setCpuFrequencyMhz(CPU_IDLE); }
 
 // ---- button and settings menu
 static const uint32_t BLANK_MS = 60000, ARRIVAL_BUZZ_MS = 150;
@@ -112,6 +118,7 @@ static void changeRow() {
 static void buttonPoll() {
   const uint32_t now = millis();
   const bool pressed = digitalRead(PIN_BUTTON) == LOW;
+  if (pressed) cpuFast();                       // before a hold starts the microphone
   if (pressed) { if (screenOff) { wakePress = true; screenOff = false; oled.setPowerSave(0); drawAt = 0; } activeAt = now; }
   const Button::Event e = btn.poll(pressed, now);
   if (e != Button::NONE) buzz(e == Button::DOUBLE_TAP ? 2 : 1);
@@ -261,6 +268,7 @@ static void service() {
     lastMode = vsUi.mode; drawAt = 0;
     if (ended && S.beep && !vsParrot) { draw(); endTone(); }
   }
+  if (vsUi.mode != 0 || vsReceiving || testWanted || sayWanted || loopWanted) cpuFast();
   if (testWanted && vsUi.mode == 0 && !vsReceiving && !btn.down) { testWanted = false; micTest(); radio.startReceive(); }
   if (sayWanted && vsUi.mode == 0 && !vsReceiving && !btn.down) {
     sayWanted = false; static int none = 0;
@@ -270,6 +278,7 @@ static void service() {
   }
   if (loopWanted && vsUi.mode == 0 && !vsReceiving) { loopWanted = false; loopTest(); radio.startReceive(); }
   draw();
+  if (vsUi.mode == 0 && !vsReceiving && !btn.down) cpuIdle();
 }
 
 static void applyParrot() { vsParrot = S.parrot && txReady(S); }
@@ -308,7 +317,7 @@ void setup() {
 
 void loop() {
   restartSession = false;
-  if (setupWanted) { setupWanted = false; if (radioOk) radio.standby(); radioOk = false; runSetup(); btn = Button(); if (digitalRead(PIN_BUTTON) == LOW) { btn.raw = btn.down = btn.holding = true; lastMenuHold = true; } restartSession = false; drawAt = 0; }     // the hold that closed setup does not transmit
+  if (setupWanted) { setupWanted = false; if (radioOk) radio.standby(); radioOk = false; cpuFast(); runSetup(); btn = Button(); if (digitalRead(PIN_BUTTON) == LOW) { btn.raw = btn.down = btn.holding = true; lastMenuHold = true; } restartSession = false; drawAt = 0; }     // the hold that closed setup does not transmit
   lastMode = 0;
   radioOk = radioStart();
   if (!radioOk) { drawAt = 0; while (!restartSession) { service(); delay(20); if (millis() % 5000 < 25) break; } return; }        // try again every few seconds
