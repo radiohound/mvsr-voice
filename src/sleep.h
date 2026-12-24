@@ -31,21 +31,18 @@ static bool nap() {
   // gpio_wakeup_enable() makes a pin a LEVEL interrupt, which would fire without end on waking: the processor's interrupt is off meanwhile.
   gpio_intr_disable(dio); gpio_intr_disable(key);
   gpio_wakeup_enable(dio, GPIO_INTR_HIGH_LEVEL); gpio_wakeup_enable(key, GPIO_INTR_LOW_LEVEL);
-  // USB: ESP-IDF switches the port's pins off for the sleep, so D- is then an ordinary input. Armed only if nothing holds it low now
-  // (a computer that is itself asleep would otherwise wake us for ever).
+  // USB: ESP-IDF switches the port's pins off for the sleep, so D- is then an ordinary input. Wake on whichever change can come next: low (plugged
+  // in) if nothing holds it now, high (unplugged, so that the next plug-in is noticed) if something does.
   const gpio_num_t dm = (gpio_num_t)USB_DM;
   gpio_sleep_sel_dis(dm); gpio_input_enable(dm); gpio_pullup_en(dm); delayMicroseconds(20);
-  const bool usbArmed = gpio_get_level(dm);
-  if (usbArmed) gpio_wakeup_enable(dm, GPIO_INTR_LOW_LEVEL);
+  const bool wasFree = gpio_get_level(dm);
+  gpio_wakeup_enable(dm, wasFree ? GPIO_INTR_LOW_LEVEL : GPIO_INTR_HIGH_LEVEL);
   esp_sleep_enable_gpio_wakeup();
   const uint32_t t0 = millis();
   esp_light_sleep_start();
   wokeAt = millis(); naps++; sleptMs += wokeAt - t0;
-  if (usbArmed) {
-    if (!gpio_get_level(dm)) { usbWoke = usbNew = true; usbWokeAt = wokeAt; usbWakes++; }
-    gpio_wakeup_disable(dm);
-  }
-  gpio_pullup_dis(dm);
+  if (wasFree && !gpio_get_level(dm)) { usbWoke = usbNew = true; usbWokeAt = wokeAt; usbWakes++; }
+  gpio_wakeup_disable(dm); gpio_pullup_dis(dm);
   gpio_wakeup_disable(dio); gpio_wakeup_disable(key);
   gpio_set_intr_type(dio, GPIO_INTR_POSEDGE); gpio_intr_enable(dio);      // RadioLib uses a rising edge; the button is polled
   gpio_set_intr_type(key, GPIO_INTR_DISABLE);
