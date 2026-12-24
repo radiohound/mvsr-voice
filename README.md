@@ -8,6 +8,27 @@ as LoRa packets on one open channel: everyone on the same frequency and spreadin
 
 > **Experimental.** It works on two 915 MHz units indoors and around a neighbourhood. It has not had long use.
 
+## This or LilyGO's firmware?
+
+The kit's factory program ([Original_Test](https://github.com/Xinyuan-LilyGO/T3-S3-MVSRBoard/tree/main/examples/Original_Test)) is a hardware
+test that steps through the board's parts, and it includes a simple walkie-talkie. This firmware is only a walkie-talkie. The comparison below is
+for the SX1262 version, from LilyGO's source as of December 2026; the two were not compared side by side on the air.
+
+| | LilyGO factory program | mvsr-voice |
+|---|---|---|
+| Purpose | check that the hardware works | talk |
+| Also tests | screen, vibration motor, SD card, clock, microphone, Wi-Fi, music playback | microphone and speaker only |
+| Talking | click to start transmitting, click again to listen | hold to talk |
+| Identifies you by | the chip's hardware address | your call sign or name |
+| Radio settings | fixed in the code: 500 kHz, SF9, 22 dBm, 868 or 915 MHz | set from your phone or USB |
+| Speech | Codec2 3200 | Codec2 3200, 2400, 2400 with error correction, or 1600 |
+| Range testing alone | no | parrot mode |
+| Radio chips | SX1262, SX1276, SX1278, SX1280, LR1121 | SX1262 only |
+
+**Stay with LilyGO's** to check a new board, to use the SD card or clock, if your radio is not an SX1262, or as a base for your own code.
+**Install this one** to use the kit as a walkie-talkie. The two cannot hear each other. To go back, flash LilyGO's
+[factory firmware](https://github.com/Xinyuan-LilyGO/T3-S3-MVSRBoard/tree/main/firmware).
+
 ## Before you transmit
 
 There are two modes, chosen on the phone setup page. **Every unit you talk to must use the same one.**
@@ -37,7 +58,14 @@ There are two modes, chosen on the phone setup page. **Every unit you talk to mu
 
 ## Install
 
-With [PlatformIO](https://platformio.org/):
+Use the **[web installer](https://radiohound.github.io/mvsr-voice/)**; no programming tools needed.
+
+1. Open it in **Chrome or Edge on a computer**.
+2. Connect the board with a USB-C **data** cable.
+3. Click **Install** and choose its port. When updating, leave **Erase device** unticked to keep your settings.
+4. Tap **RESET**.
+
+To build from source instead, with [PlatformIO](https://platformio.org/):
 
 ```
 pio run -t upload
