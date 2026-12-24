@@ -64,7 +64,7 @@ static void show() {
 }
 static void command(char *line) {
   char *arg = strchr(line, ' '); if (arg) *arg++ = 0; else arg = line + strlen(line);
-  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, cpu %lu MHz, last restart reason %d, phones joined %d\nasleep %lu s in %lu naps, woken by the radio %lu, by the button %lu\n", millis() / 1000, (unsigned long)getCpuFrequencyMhz(), (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0, (unsigned long)(sleptMs / 1000), (unsigned long)naps, (unsigned long)radioWakes, (unsigned long)buttonWakes); return; }
+  if (!strcmp(line, "show")) { show(); Serial.printf("up %lu s, cpu %lu MHz, last restart reason %d, phones joined %d\nasleep %lu s in %lu naps, woken by the radio %lu, by the button %lu, by USB %lu\n", millis() / 1000, (unsigned long)getCpuFrequencyMhz(), (int)esp_reset_reason(), WiFi.getMode() == WIFI_AP ? WiFi.softAPgetStationNum() : 0, (unsigned long)(sleptMs / 1000), (unsigned long)naps, (unsigned long)radioWakes, (unsigned long)buttonWakes, (unsigned long)usbWakes); return; }
   if (!strcmp(line, "test")) { testWanted = true; return; }
   if (!strcmp(line, "say")) { sayWanted = true; return; }
   if (!strcmp(line, "loop")) { loopWanted = true; return; }
@@ -283,6 +283,7 @@ static void service() {
   // Asleep only with the screen off and nothing under way.
   if (screenOff && radioOk && !menuOpen && vsUi.mode == 0 && !vsReceiving && !vsFlag && !btn.down && digitalRead(PIN_BUTTON) == HIGH
       && !buzzOffAt && !restartSession && !testWanted && !sayWanted && !loopWanted && getCpuFrequencyMhz() == CPU_IDLE && mayNap() && nap()) vsFlag = true;
+  if (usbNew) { usbNew = false; wake(); drawAt = 0; }            // plugged in: show that it is alive
 }
 
 static void applyParrot() { vsParrot = S.parrot && txReady(S); }
